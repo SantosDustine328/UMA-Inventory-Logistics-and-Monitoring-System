@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Dashboard - UMA</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="/CSS/style.css">
+    <link rel="icon" href="../Images/logo.jpg">
+</head>
+<body>
+    <nav data-active="dashboard"></nav>
+    <main></main>
+
+    <script src="/JS/script.js"></script>
+    <script>
+        // ===== Dashboard page =====
+        const SHOW = 5;                      // movements shown before "Show all" is pressed
+        const DATE_KEY = "uma-dash-date";    // the chosen date is remembered while this tab stays open
+
+        let activityDate = loadSavedDate();  // "" = all dates, otherwise "yyyy-mm-dd"
+        let activityExpanded = false;
+
+        // ---------- Loading the page ----------
+        async function loadDashboard() {
+            const d = await api("/api/dashboard");
+            const max = Math.max(1, ...d.stock.map((v) => v.kg));
+            const lossLevel = d.loss.php >= 10000 ? "HIGH ALERT" : d.loss.php > 0 ? "WATCH" : "NO LOSS";
+
+            const stockRow = (v) => {
+                const low = v.kg < d.low;
+                return `
+                    <div class="row">
+                        <b style="font-size:12px">${esc(v.name)} ${low ? pill("LOW", "rd") : ""}</b>
+                        <span style="font-size:12px;font-weight:600;color:${low ? "var(--r)" : "inherit"}">${n1(v.kg)} kg</span>
+                    </div>
+                    ${bar((v.kg / max) * 100, low ? "r" : "")}`;
+            };
+
+            const farmerRow = (f, i) => `
+                <div class="mini"><span class="n">${i + 1}</span>
+                    <div style="flex:1"><b style="font-size:12px">${esc(f.name)}</b>
+                        <div class="mut">${esc(f.loc)}</div>
+                    </div>
+                    <b style="font-size:12px">${n1(f.kg)} kg</b>
+                </div>`;
+
+            // data-date lets the date filter find the row; the hidden text lets the search box find "2026-11-07" or "Nov 7"
+            const activityRow = (a) => `
+                <tr data-date="${a.d}">
+                    <td><span class="ico">❀</span><b>${esc(a.veg)}</b><small style="margin-left:36px;margin-top:-2px">${esc(a.lot)}</small></td>
+                    <td>${a.type === "in" ? pill("Stock In (" + esc(a.who) + ")", "ok") : pill("Stock Out (" + esc(a.who) + ")", "gy")}</td>
+                    <td><b>${a.type === "in" ? "+" : ""}${n1(a.kg)} kg</b></td>
+                    <td style="text-align:right">${dayLabel(a.d)}<span hidden> ${a.d} ${shortDate(a.d)}</span></td>
+                </tr>`;
+
+            return `
+                <div class="hd"><h1>Dashboard</h1><span class="tag" data-updated data-prefix="LIVE ">LIVE</span>
+                    <div class="sp">
+                        <span class="srch">${icon("search")}<input class="in" placeholder="Search..." aria-label="Search"></span>
+                        <span class="date-wrap">
+                            <button class="btn o date-btn" data-date-pick>${icon("calendar")}<span data-date-label>Today, ${shortDate(ymd(new Date()))}</span>${icon("chevron-down")}</button>
+                            <button class="date-clear" data-date-clear hidden title="Show all dates" aria-label="Clear the date filter">×</button>
+                            <input type="date" id="date-pick" class="date-input" tabindex="-1" aria-label="Pick a date" max="${ymd(new Date())}">
+                        </span>
+                        <button class="btn" data-form="stock_in">${icon("plus-circle")} New Movement</button>
+                    </div>
+                </div>
+
+                <div class="g3">
+                    <div class="c red">
+                        <h3><span class="ttl">${icon("alert")}Lost to spoilage this week</span> ${pill(lossLevel)}</h3>
+                        <div class="big">₱${Math.round(d.loss.php).toLocaleString()}</div>
+                        <div style="font-size:12px;opacity:.9">${n1(d.loss.kg)} kg total loss • ${d.lossVeg.map(esc).join(" &amp; ") || "No rejects this week"}</div>
+                        <a class="act" href="alerts.html" style="display:block;color:#fff;text-decoration:none">● ${d.alerts} open alert${d.alerts === 1 ? "" : "s"} need${d.alerts === 1 ? "s" : ""} attention &nbsp;›</a>
+                    </div>
+
+                    <div class="c">
+                        <h3>Stock per vegetable <small>${n1(d.totalKg).toLocaleString()} KG ACTIVE</small></h3>
+                        ${d.stock.map(stockRow).join("") || '<div class="mut">No stock yet.</div>'}
+                        <div class="row mut"><span>${d.stock.length} vegetable${d.stock.length === 1 ? "" : "s"} in the bay</span><a class="lnk" href="inventory.html">Inventory ›</a></div>
+                    </div>
+
+                    <div class="c tan">
+                        <h3>Top Farmers This Week</h3>
+                        ${d.farmers.map(farmerRow).join("") || '<div class="mut">No deliveries this week.</div>'}
+                        <div class="row mut"><span>Total deliveries: ${d.batchesWeek} Batches</span><a class="lnk" href="farmers.html">All Active</a></div>
+                    </div>
+                </div>
+
+                <div class="c">
+                    <h3>Recent Stock Activity <span class="pill gy" data-activity-pill></span></h3>
+                    <div class="wrap">
+                        <table class="fixed act-table" data-managed data-total="${d.total}">
+                            <thead>
+                                <tr>
+                                    <th>Item</th>
+                                    <th>Type</th>
+                                    <th>Weight</th>
+                                    <th style="text-align:right">Date</th>
+                                </tr>
+                            </thead>
+                            <tbody>${d.activity.map(activityRow).join("")}</tbody>
+                        </table>
+                    </div>
+                    <div class="row mut" style="margin-top:12px">
+                        <span><button class="lnkb" data-toggle-rows hidden></button></span>
+                        <span data-activity-note></span>
+                    </div>
+                </div>`;
+        }
+
+        // ---------- Recent Stock Activity: date + search filter, live counts, empty messages ----------
+        // Works out what to display. Kept separate from the page so it is easy to read and test.
+        function activitySummary({ matches, total, search, date, expanded }) {
+            const filtering = Boolean(search || date);
+            const visible = expanded ? matches : Math.min(matches, SHOW);
+            const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+            let pillText;
+            if (matches === 0) pillText = "No movements";
+            else if (filtering) pillText = count(matches, "Matching Movement");
+            else if (expanded) pillText = count(matches, "Movement");
+            else pillText = count(visible, "Recent Movement");
+
+            let note = "";
+            if (matches > 0 && filtering) note = `Showing ${visible} of ${count(matches, "matching transaction")}`;
+            else if (matches > 0) note = visible >= total ? `Showing all ${count(total, "transaction")}` : `Showing latest ${visible} of ${total} transactions`;
+
+            let empty = "";
+            if (matches === 0) {
+                if (total === 0) empty = "No stock movements yet. Use “New Movement” to record the first one.";
+                else if (date && search) empty = `No stock movements on ${fullDate(date)} matching “${search}”.`;
+                else if (date) empty = `No stock movements on ${fullDate(date)}.`;
+                else empty = `No results for “${search}”.`;
+            }
+
+            return {
+                visible, pillText, note, empty,
+                buttonHidden: matches <= SHOW,
+                buttonText: expanded ? "Show less" : `Show all ${matches} ${filtering ? "results" : "transactions"}`,
+            };
+        }
+
+        // Reads the search box and the date, then updates the rows, counts, button and message.
+        function refreshActivity() {
+            const table = document.querySelector("table[data-managed]");
+            if (!table) return;
+
+            const searchBox = document.querySelector(".hd input.in");
+            const search = searchBox ? searchBox.value.trim() : "";
+            const rows = [...table.querySelectorAll("tbody tr[data-date]")];
+            const matching = rows.filter((row) =>
+                (!activityDate || row.dataset.date === activityDate) &&
+                (!search || row.textContent.toLowerCase().includes(search.toLowerCase())));
+
+            const view = activitySummary({
+                matches: matching.length,
+                total: Number(table.dataset.total),
+                search, date: activityDate, expanded: activityExpanded,
+            });
+
+            const shown = new Set(matching.slice(0, view.visible));
+            rows.forEach((row) => { row.hidden = !shown.has(row); });
+
+            const body = table.querySelector("tbody");
+            body.querySelector(".no-match")?.remove();
+            if (view.empty) {
+                const row = document.createElement("tr");
+                row.className = "no-match";
+                const cell = document.createElement("td");
+                cell.colSpan = 4;
+                cell.textContent = view.empty;
+                row.append(cell);
+                body.append(row);
+            }
+
+            document.querySelector("[data-activity-pill]").textContent = view.pillText;
+            document.querySelector("[data-activity-note]").textContent = view.note;
+            const button = document.querySelector("[data-toggle-rows]");
+            button.hidden = view.buttonHidden;
+            button.textContent = view.buttonText;
+
+            // date controls always show the date that is really being used
+            document.querySelector("[data-date-label]").textContent = activityDate ? shortDate(activityDate) : "Today, " + shortDate(ymd(new Date()));
+            document.querySelector("#date-pick").value = activityDate;
+            document.querySelector("[data-date-clear]").hidden = !activityDate;
+        }
+
+        function chooseDate(value) {
+            activityDate = value;
+            activityExpanded = false;
+            try {
+                if (value) sessionStorage.setItem(DATE_KEY, value);
+                else sessionStorage.removeItem(DATE_KEY);
+            } catch (e) { }
+            refreshActivity();
+        }
+
+        function loadSavedDate() {
+            try {
+                const saved = sessionStorage.getItem(DATE_KEY) || "";
+                return /^\d{4}-\d{2}-\d{2}$/.test(saved) ? saved : "";
+            } catch (e) { return ""; }
+        }
+
+        const shortDate = (s) => new Date(s + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+        const fullDate = (s) => new Date(s + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+
+        // Called by script.js every time the page has been (re)drawn
+        function afterRender() { refreshActivity(); }
+
+        document.addEventListener("input", (e) => {
+            if (!e.target.matches(".hd input.in")) return;
+            activityExpanded = false;
+            refreshActivity();
+        });
+
+        document.addEventListener("change", (e) => {
+            if (e.target.matches("#date-pick")) chooseDate(e.target.value);
+        });
+
+        document.addEventListener("click", (e) => {
+            if (e.target.closest("[data-date-pick]")) {
+                const picker = document.querySelector("#date-pick");
+                if (picker.showPicker) picker.showPicker();
+                else picker.click();
+            } else if (e.target.closest("[data-date-clear]")) {
+                chooseDate("");
+            } else if (e.target.closest("[data-toggle-rows]")) {
+                activityExpanded = !activityExpanded;
+                refreshActivity();
+            }
+        });
+
+        render(loadDashboard);
+    </script>
+</body>
+</html>

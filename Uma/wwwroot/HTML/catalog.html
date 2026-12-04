@@ -1,0 +1,271 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Catalog - UMA</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="/CSS/style.css">
+    <link rel="icon" href="../Images/logo.jpg">
+</head>
+<body>
+    <nav data-active="catalog"></nav>
+    <main></main>
+
+    <script src="/JS/script.js"></script>
+    <script>
+                // ===== Catalog page: vegetables and buyers (same layout as the Sales page) =====
+                const SHOW = 10;                              // rows shown before "Show all" is pressed
+                const TABS = { veg: "Vegetables", buyer: "Buyers" };
+
+                let CAT = { vegetables: [], buyers: [] };     // loaded from the server
+                let tab = "veg";
+                let filters = { cat: "", type: "" };
+                let search = "";
+                let expanded = false;
+
+                // ---------- Loading the page ----------
+                async function loadCatalog() {
+                    CAT = await api("/api/catalog");
+                    RECORDS.vegetable = CAT.vegetables;
+                    RECORDS.buyer = CAT.buyers;
+
+                    const uniq = (list) => [...new Set(list)].sort();
+                    const categories = uniq(CAT.vegetables.map((v) => v.category));
+                    const types = uniq(CAT.buyers.map((b) => b.buyer_type));
+                    const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
+
+                    // Edit button always; Delete button is greyed out when the item already has records
+                    const buttons = (kind, id, name, inUse) => `
+                        <span class="row-btns">
+                            <button class="icon-btn" data-edit="${kind}" data-id="${id}" title="Edit ${esc(name)}" aria-label="Edit ${esc(name)}">${icon("edit")}</button>
+                            <button class="icon-btn danger" data-delete="${kind}" data-id="${id}" data-name="${esc(name)}"
+                                ${inUse ? 'disabled title="Has records, so it can’t be deleted"' : `title="Delete ${esc(name)}"`}
+                                aria-label="Delete ${esc(name)}">${icon("trash")}</button>
+                        </span>`;
+
+                    // data-i points back to the item so search and filters can find it
+                    const vegRow = (v, i) => `
+                        <tr data-i="${i}">
+                            <td><b>${esc(v.name)}</b></td>
+                            <td>${esc(v.category)}</td>
+                            <td class="num">${v.shelf_life_days} day${v.shelf_life_days === 1 ? "" : "s"}</td>
+                            <td>${v.in_use ? pill("In use", "ok") : pill("Not used yet", "gy")}</td>
+                            <td class="actions">${buttons("vegetable", v.vegetable_id, v.name, v.in_use)}</td>
+                        </tr>`;
+
+                    const buyerRow = (b, i) => `
+                        <tr data-i="${i}">
+                            <td><b>${esc(b.name)}</b></td>
+                            <td>${esc(b.buyer_type)}</td>
+                            <td class="mut">${esc(b.contact_info)}</td>
+                            <td>${b.in_use ? pill("With sales", "ok") : pill("No sales yet", "gy")}</td>
+                            <td class="actions">${buttons("buyer", b.buyer_id, b.name, b.in_use)}</td>
+                        </tr>`;
+
+                    const card = (i, cls) => `
+                        <div class="c ${cls} stat"><div class="lbl" data-lbl="${i}"></div><div class="val" data-val="${i}"></div><div class="sub" data-sub="${i}"></div></div>`;
+
+                    return `
+                        <div class="hd"><h1>Catalog</h1><span class="tag" data-updated data-prefix="LIVE ">LIVE</span>
+                            <div class="sp">
+                                <span class="srch">${icon("search")}<input class="in" placeholder="Search catalog..." aria-label="Search catalog"></span>
+                                <button class="btn" data-form="vegetable">${icon("plus-circle")} Add Vegetable</button>
+                                <button class="btn o" data-form="buyer">${icon("user-plus")} Add Buyer</button>
+                            </div>
+                        </div>
+
+                        <div class="tabs" role="tablist">
+                            <button type="button" role="tab" data-tab="veg">Vegetables <span class="cnt">${CAT.vegetables.length}</span></button>
+                            <button type="button" role="tab" data-tab="buyer">Buyers <span class="cnt">${CAT.buyers.length}</span></button>
+                        </div>
+
+                        <div class="filters">
+                            <select class="in" id="f-cat" aria-label="Category">
+                                ${option("", "All categories")}${categories.map((c) => option(c, c)).join("")}
+                            </select>
+                            <select class="in" id="f-type" aria-label="Buyer type">
+                                ${option("", "All buyer types")}${types.map((t) => option(t, t)).join("")}
+                            </select>
+                            <button class="lnkb" data-reset hidden>Reset filters</button>
+                        </div>
+
+                        <div class="g4">${card(0, "grn")}${card(1, "")}${card(2, "")}${card(3, "tan")}</div>
+
+                        <div class="c">
+                            <h3><span data-title></span> <span class="pill gy" data-pill></span></h3>
+                            <div class="mut" style="margin:-8px 0 12px" data-hint></div>
+
+                            <div class="wrap" data-pane="veg">
+                                <table class="hist" data-managed>
+                                    <thead>
+                                        <tr><th>Name</th><th>Category</th><th class="num">Shelf life</th><th>Status</th><th></th></tr>
+                                    </thead>
+                                    <tbody>${CAT.vegetables.map(vegRow).join("")}</tbody>
+                                </table>
+                            </div>
+
+                            <div class="wrap" data-pane="buyer">
+                                <table class="hist" data-managed>
+                                    <thead>
+                                        <tr><th>Name</th><th>Type</th><th>Contact</th><th>Status</th><th></th></tr>
+                                    </thead>
+                                    <tbody>${CAT.buyers.map(buyerRow).join("")}</tbody>
+                                </table>
+                            </div>
+
+                            <div class="row mut" style="margin-top:12px">
+                                <span><button class="lnkb" data-toggle-rows hidden></button></span>
+                                <span data-note></span>
+                            </div>
+                        </div>`;
+                }
+
+                // ---------- The numbers (kept separate so they are easy to read) ----------
+                function biggestGroup(list, key) {
+                    const counts = {};
+                    list.forEach((r) => { counts[r[key]] = (counts[r[key]] || 0) + 1; });
+                    const top = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+                    return { groups: Object.keys(counts).length, top: top ? `${top[0]} (${top[1]})` : "—" };
+                }
+
+                function summary(list) {
+                    const days = (v) => `${v.shelf_life_days} day${v.shelf_life_days === 1 ? "" : "s"}`;
+                    const used = list.filter((r) => r.in_use).length;
+
+                    if (tab === "veg") {
+                        const group = biggestGroup(list, "category");
+                        const byLife = [...list].sort((a, b) => a.shelf_life_days - b.shelf_life_days);
+                        const short = byLife[0], long = byLife[byLife.length - 1];
+                        return [
+                            ["Vegetables listed", String(list.length), `${used} in use`],
+                            ["Categories", String(group.groups), list.length ? "largest: " + group.top : "—"],
+                            ["Shortest shelf life", short ? short.name : "—", short ? days(short) : "—"],
+                            ["Longest shelf life", long ? long.name : "—", long ? days(long) : "—"],
+                        ];
+                    }
+                    const group = biggestGroup(list, "buyer_type");
+                    return [
+                        ["Buyers listed", String(list.length), `${used} with sales`],
+                        ["Buyer types", String(group.groups), list.length ? "largest: " + group.top : "—"],
+                        ["With sales", String(used), "can’t be deleted"],
+                        ["No sales yet", String(list.length - used), "can be deleted"],
+                    ];
+                }
+
+                // ---------- Updating the screen from the tab, filter and search ----------
+                function refreshCatalog() {
+                    if (!document.querySelector("[data-pane]")) return;
+                    const list = tab === "veg" ? CAT.vegetables : CAT.buyers;
+                    const noun = (n) => tab === "veg" ? `${n} vegetable${n === 1 ? "" : "s"}` : `${n} buyer${n === 1 ? "" : "s"}`;
+
+                    // tabs and the matching table
+                    document.querySelectorAll("[data-tab]").forEach((b) => {
+                        const on = b.dataset.tab === tab;
+                        b.classList.toggle("on", on);
+                        b.setAttribute("aria-selected", on);
+                    });
+                    document.querySelectorAll("[data-pane]").forEach((p) => { p.style.display = p.dataset.pane === tab ? "" : "none"; });
+
+                    // controls always show the filters that are really being used
+                    const catBox = document.querySelector("#f-cat");
+                    const typeBox = document.querySelector("#f-type");
+                    if (![...catBox.options].some((o) => o.value === filters.cat)) filters.cat = "";
+                    if (![...typeBox.options].some((o) => o.value === filters.type)) filters.type = "";
+                    catBox.value = filters.cat;
+                    typeBox.value = filters.type;
+                    catBox.hidden = tab !== "veg";
+                    typeBox.hidden = tab !== "buyer";
+
+                    const q = search.toLowerCase();
+                    const table = document.querySelector(`[data-pane="${tab}"] table`);
+                    document.querySelectorAll("tbody .no-match").forEach((r) => r.remove());
+                    const rows = [...table.querySelectorAll("tbody tr[data-i]")];
+                    const matching = rows.filter((row) => {
+                        const item = list[row.dataset.i];
+                        return (tab === "veg" ? (!filters.cat || item.category === filters.cat) : (!filters.type || item.buyer_type === filters.type))
+                            && (!q || row.textContent.toLowerCase().includes(q));
+                    });
+
+                    const visible = expanded ? matching.length : Math.min(matching.length, SHOW);
+                    const shown = new Set(matching.slice(0, visible));
+                    rows.forEach((row) => { row.hidden = !shown.has(row); });
+
+                    if (matching.length === 0) {
+                        let text = "No items match these filters.";
+                        if (list.length === 0) text = tab === "veg" ? "No vegetables yet. Use “Add Vegetable”." : "No buyers yet. Use “Add Buyer”.";
+                        else if (search) text = `Nothing matches “${search}”.`;
+                        const row = document.createElement("tr");
+                        row.className = "no-match";
+                        const cell = document.createElement("td");
+                        cell.colSpan = 5;
+                        cell.textContent = text;
+                        row.append(cell);
+                        table.querySelector("tbody").append(row);
+                    }
+
+                    // summary cards
+                    summary(matching.map((row) => list[row.dataset.i])).forEach(([label, value, sub], i) => {
+                        document.querySelector(`[data-lbl="${i}"]`).textContent = label;
+                        document.querySelector(`[data-val="${i}"]`).textContent = value;
+                        document.querySelector(`[data-sub="${i}"]`).textContent = sub;
+                    });
+
+                    // list heading, note and "Show all" button
+                    const chosen = tab === "veg" ? filters.cat : filters.type;
+                    document.querySelector("[data-title]").textContent = TABS[tab] + " list";
+                    document.querySelector("[data-pill]").textContent = chosen || (tab === "veg" ? "All categories" : "All buyer types");
+                    document.querySelector("[data-hint]").textContent = tab === "veg"
+                        ? "Shelf life decides when a batch becomes “Sell soon” and “Spoiling”. Add seasonal vegetables here."
+                        : "Markets and stores you sell to. A buyer with sales can’t be deleted.";
+                    document.querySelector("[data-note]").textContent = matching.length ? `Showing ${visible} of ${noun(matching.length)}` : "";
+                    const button = document.querySelector("[data-toggle-rows]");
+                    button.hidden = matching.length <= SHOW;
+                    button.textContent = expanded ? "Show less" : `Show all ${noun(matching.length)}`;
+
+                    document.querySelector("[data-reset]").hidden = !chosen && !search;
+                }
+
+                // Called by script.js every time the page has been (re)drawn
+                function afterRender() {
+                    const box = document.querySelector(".hd input.in");
+                    if (box) box.value = search;
+                    refreshCatalog();
+                }
+
+                document.addEventListener("change", (e) => {
+                    if (!e.target.matches("#f-cat, #f-type")) return;
+                    filters = { cat: document.querySelector("#f-cat").value, type: document.querySelector("#f-type").value };
+                    expanded = false;
+                    refreshCatalog();
+                });
+
+                document.addEventListener("input", (e) => {
+                    if (!e.target.matches(".hd input.in")) return;
+                    search = e.target.value.trim();
+                    expanded = false;
+                    refreshCatalog();
+                });
+
+                document.addEventListener("click", (e) => {
+                    const tabButton = e.target.closest("[data-tab]");
+                    if (tabButton) {
+                        tab = tabButton.dataset.tab;
+                        expanded = false;
+                        refreshCatalog();
+                    } else if (e.target.closest("[data-toggle-rows]")) {
+                        expanded = !expanded;
+                        refreshCatalog();
+                    } else if (e.target.closest("[data-reset]")) {
+                        filters = { cat: "", type: "" };
+                        search = "";
+                        document.querySelector(".hd input.in").value = "";
+                        expanded = false;
+                        refreshCatalog();
+                    }
+                });
+
+                render(loadCatalog);
+    </script>
+</body>
+</html>

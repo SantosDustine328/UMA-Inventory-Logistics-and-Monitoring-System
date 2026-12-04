@@ -1,0 +1,2118 @@
+/* ===========================
+   Main Colors and Settings
+   =========================== */
+:root {
+    /* Main colors used throughout the website */
+    color-scheme: light;
+    --bg: #faf7ee;
+    --card: #ffffff;
+    --soft: #f4f0e4;
+    --nav: #262220;
+    --ink: #1c1917;
+    --mut: #78716c;
+    --line: #ece7dc;
+    /* Green colors */
+    --g: #1f7a3a;
+    --g2: #166534;
+    --gl: #86efac;
+    --okbg: #dcfce7;
+    /* Red colors */
+    --r: #c0372d;
+    --r2: #a82a22;
+    /* Warning colors */
+    --amb: #d97706;
+    --ambbg: #fef3c7;
+    --warnbg: #fbeee8;
+    --warnink: #2a1a14;
+    /* Include padding and borders in element sizes */
+    box-sizing: border-box;
+    /* Add spacing for devices with screen notches */
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Automatically changes colors when the device uses dark mode */
+/*@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --bg: #171512;
+        --card: #221f1b;
+        --ink: #f5f1e8;
+        --mut: #a8a29e;
+        --line: #34302a;
+        --soft: #2b2722;
+        --ambbg: #4a3512;
+        --okbg: #14391f;
+        --warnbg: #3a2622;
+        --warnink: #f5e6e1;
+    }
+}*/
+
+/* Applies dark colors when dark mode is selected manually */
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #171512;
+    --card: #221f1b;
+    --ink: #f5f1e8;
+    --mut: #a8a29e;
+    --line: #34302a;
+    --soft: #2b2722;
+    --ambbg: #4a3512;
+    --okbg: #14391f;
+    --warnbg: #3a2622;
+    --warnink: #f5e6e1;
+}
+
+/* Keeps page content from going under the top safe area */
+html {
+    scroll-padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Applies box sizing to all elements */
+* {
+    box-sizing: border-box;
+}
+
+/* Basic style for the whole webpage */
+body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 14px/1.4 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+/* Basic button settings */
+button {
+    font: inherit;
+    cursor: pointer;
+    border: 0;
+}
+
+/* Main content area of the website */
+main {
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 22px 20px 60px;
+}
+
+/* ===========================
+   Navigation Bar
+   =========================== */
+
+/* Navigation bar layout and appearance */
+nav {
+    background: var(--nav);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 18px;
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    overflow-x: auto;
+}
+
+/* Website logo container */
+.logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 8px;
+    background: var(--g);
+    color: #fff;
+    display: grid;
+    place-items: center;
+    font-weight: 800;
+    margin-right: 10px;
+    flex: none;
+    overflow: hidden;
+}
+
+    /* Makes the logo image fit its container */
+    .logo img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        transform: scale(1.08);
+    }
+
+/* Navigation links */
+nav a {
+    color: #d6d3d1;
+    text-decoration: none;
+    padding: 9px 16px;
+    border-radius: 8px;
+    font-weight: 500;
+    font-size: 13px;
+    display: flex;
+    gap: 7px;
+    align-items: center;
+    white-space: nowrap;
+    position: relative;
+    transition: background 0.18s, color 0.18s, transform 0.18s;
+}
+
+    /* Changes link appearance when the mouse is over it */
+    nav a:hover {
+        background: rgba(255, 255, 255, 0.1);
+        color: #fff;
+        transform: translateY(-1px);
+    }
+
+        /* Adds a small green line under hovered links */
+        nav a:hover::after {
+            content: "";
+            position: absolute;
+            left: 16px;
+            right: 16px;
+            bottom: 3px;
+            height: 2px;
+            border-radius: 2px;
+            background: var(--gl);
+        }
+
+    /* Highlights the currently selected navigation link */
+    nav a.on {
+        background: var(--g);
+        color: #fff;
+    }
+
+        /* Changes the active link color when hovered */
+        nav a.on:hover {
+            background: #278f45;
+            transform: none;
+        }
+
+        /* Removes the underline from the active link */
+        nav a.on::after {
+            display: none;
+        }
+
+/* Small red notification badge */
+.bd {
+    background: var(--r);
+    color: #fff;
+    border-radius: 99px;
+    font-size: 10px;
+    padding: 1px 6px;
+    font-weight: 700;
+}
+
+/* User information displayed on the navigation bar */
+.me {
+    margin-left: auto;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    color: #fff;
+    font-size: 12px;
+    font-weight: 600;
+    flex: none;
+    padding-left: 14px;
+}
+
+    /* Smaller text under the user's name */
+    .me small {
+        display: block;
+        color: #a8a29e;
+        font-weight: 400;
+        font-size: 10px;
+        text-align: right;
+    }
+
+/* Circular user profile icon */
+.av {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--g);
+    display: grid;
+    place-items: center;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+}
+
+/* ===========================
+   Page Heading
+   =========================== */
+
+/* Heading area and its contents */
+.hd {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+    /* Main page title */
+    .hd h1 {
+        margin: 0;
+        font-size: 30px;
+        letter-spacing: -0.02em;
+        font-weight: 800;
+    }
+
+/* Small label or category tag */
+.tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: color-mix(in srgb, var(--ink) 70%, var(--bg));
+    background: color-mix(in srgb, var(--ink) 8%, var(--bg));
+    padding: 5px 11px;
+    border-radius: 99px;
+}
+
+    /* Small green circle beside the tag */
+    .tag::before {
+        content: "";
+        flex: none;
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--g);
+    }
+
+/* Places extra buttons on the right side of the heading */
+.hd .sp {
+    margin-left: auto;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+/* ===========================
+   Buttons and Inputs
+   =========================== */
+
+/* Main green button */
+.btn {
+    background: var(--g2);
+    color: #fff;
+    padding: 9px 16px;
+    border-radius: 9px;
+    font-weight: 600;
+    transition: background 0.15s;
+}
+
+    /* Changes button color when hovered */
+    .btn:hover {
+        background: var(--g);
+    }
+
+    /* Secondary button with a light background */
+    .btn.o {
+        background: var(--card);
+        color: var(--ink);
+        border: 1.5px solid var(--ink);
+    }
+
+        /* Changes secondary button background when hovered */
+        .btn.o:hover {
+            background: var(--soft);
+        }
+
+/* General style for input fields */
+.in {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: 9px 12px;
+    color: var(--ink);
+    font: inherit;
+    min-width: 210px;
+}
+
+/* ===========================
+   Grid Layout
+   =========================== */
+
+/* Three-column layout */
+.g3 {
+    display: grid;
+    grid-template-columns: 1fr 1.05fr 0.85fr;
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+/* Two-column layout */
+.g2 {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 16px;
+    align-items: start;
+}
+
+/* Changes grid layouts into one column on smaller screens */
+@media (max-width: 860px) {
+    .g3,
+    .g2 {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ===========================
+   Cards and Dashboard Content
+   =========================== */
+
+/* General card appearance */
+.c {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 18px;
+    border: 1px solid var(--line);
+}
+
+    /* Card headings */
+    .c h3 {
+        margin: 0 0 12px;
+        font-size: 15px;
+        font-weight: 700;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+    }
+
+        /* Small text inside card headings */
+        .c h3 small {
+            font-size: 10px;
+            color: var(--mut);
+            font-weight: 600;
+        }
+
+/* Red background style */
+.red {
+    background: var(--r);
+    color: #fff;
+    border: 0;
+}
+
+/* Green background style */
+.grn {
+    background: var(--g);
+    color: #fff;
+    border: 0;
+}
+
+/* Light background style */
+.tan {
+    background: var(--soft);
+}
+
+/* Large text used for important numbers */
+.big {
+    font-size: 46px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    margin: 14px 0 2px;
+}
+
+/* Small rounded label or status indicator */
+.pill {
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.2);
+    white-space: nowrap;
+}
+
+    /* White pill with red text */
+    .pill.w {
+        background: #fff;
+        color: var(--r);
+    }
+
+    /* Yellow warning pill */
+    .pill.a {
+        background: var(--ambbg);
+        color: var(--amb);
+    }
+
+    /* Green success pill */
+    .pill.ok {
+        background: var(--okbg);
+        color: var(--g2);
+    }
+
+    /* Gray information pill */
+    .pill.gy {
+        background: var(--soft);
+        color: var(--mut);
+    }
+
+    /* Light red status pill */
+    .pill.rd {
+        background: #fee2e2;
+        color: var(--r);
+    }
+
+/* Places content in a horizontal row */
+.row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+}
+
+/* Progress bar background */
+.bar {
+    height: 6px;
+    background: var(--line);
+    border-radius: 9px;
+    overflow: hidden;
+    margin: 5px 0 12px;
+}
+
+    /* Filled part of the progress bar */
+    .bar i {
+        display: block;
+        height: 100%;
+        border-radius: 9px;
+        background: var(--g2);
+    }
+
+        /* Red progress bar */
+        .bar i.r {
+            background: var(--r);
+        }
+
+        /* Yellow progress bar */
+        .bar i.a {
+            background: var(--amb);
+        }
+
+/* Action button inside a card */
+.act {
+    background: rgba(255, 255, 255, 0.15);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 11px;
+    margin-top: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+    /* Lightens action button when hovered */
+    .act:hover {
+        background: rgba(255, 255, 255, 0.25);
+    }
+
+/* Small text link */
+.lnk {
+    color: var(--g2);
+    font-weight: 600;
+    font-size: 11px;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+/* Small information card or list item */
+.mini {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin-bottom: 9px;
+    display: flex;
+    gap: 10px;
+    align-items: center;
+}
+
+/* Small numbered circle */
+.n {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--g2);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 700;
+    display: grid;
+    place-items: center;
+    flex: none;
+}
+
+/* Small muted text */
+.mut {
+    color: var(--mut);
+    font-size: 11px;
+}
+
+/* Small icon container */
+.ico {
+    display: inline-grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    background: var(--okbg);
+    margin-right: 10px;
+    vertical-align: middle;
+    font-size: 13px;
+}
+
+/* ===========================
+   Tables
+   =========================== */
+
+/* Makes tables fill their available space */
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+/* Table header styling */
+th {
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--mut);
+    text-align: left;
+    padding: 10px 12px;
+    background: var(--soft);
+}
+
+/* Table cell styling */
+td {
+    padding: 11px 12px;
+    border-top: 1px solid var(--line);
+    font-size: 13px;
+}
+
+    /* Smaller text inside table cells */
+    td small {
+        display: block;
+        color: var(--mut);
+        font-size: 10.5px;
+    }
+
+/* Adds a smooth background transition to table rows */
+tbody tr {
+    transition: background 0.15s;
+}
+
+    /* Highlights a table row when hovered */
+    tbody tr:hover {
+        background: var(--soft);
+    }
+
+/* Allows tables to scroll horizontally when needed */
+.wrap {
+    overflow-x: auto;
+}
+
+/* Changes table text color inside green sections */
+.grn table th,
+.grn table td {
+    color: #fff;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+/* Makes green section table headers transparent */
+.grn th {
+    background: transparent;
+    opacity: 0.75;
+}
+
+/* Adds a light hover effect to green section table rows */
+.grn tbody tr:hover {
+    background: rgba(255, 255, 255, 0.08);
+}
+
+/* Footer area inside a section */
+.ft {
+    border-top: 1px solid rgba(255, 255, 255, 0.2);
+    margin-top: 14px;
+    padding-top: 12px;
+    font-size: 11px;
+    display: flex;
+    justify-content: space-between;
+    opacity: 0.9;
+}
+
+/* Information row inside a colored section */
+.lr {
+    background: rgba(0, 0, 0, 0.14);
+    border-radius: 10px;
+    padding: 11px 14px;
+    margin-bottom: 9px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+    /* Allows an element to use the remaining row space */
+    .lr .grow {
+        flex: 1;
+    }
+
+    /* Displays bold text on its own line */
+    .lr b {
+        display: block;
+    }
+
+    /* Small text inside information rows */
+    .lr small {
+        opacity: 0.8;
+        font-size: 10.5px;
+    }
+
+/* White button used in red sections */
+.wb {
+    background: #fff;
+    color: var(--r2);
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 700;
+    font-size: 12px;
+    transition: transform 0.15s;
+}
+
+    /* Slightly enlarges the button when hovered */
+    .wb:hover {
+        transform: scale(1.04);
+    }
+
+/* Small information box inside a colored section */
+.rel {
+    background: rgba(255, 255, 255, 0.12);
+    border-radius: 10px;
+    padding: 12px 14px;
+    margin-bottom: 9px;
+}
+
+    /* Progress bar inside the information box */
+    .rel .bar {
+        background: rgba(255, 255, 255, 0.2);
+        margin: 8px 0 0;
+    }
+
+        /* Green progress bar inside the information box */
+        .rel .bar i {
+            background: var(--gl);
+        }
+
+            /* Yellow progress bar inside the information box */
+            .rel .bar i.a {
+                background: #facc15;
+            }
+
+/* Makes the first table column bold */
+.dir td:first-child {
+    font-weight: 600;
+}
+
+/* Small rounded label inside a table */
+.ch {
+    display: inline-block;
+    background: var(--soft);
+    border-radius: 6px;
+    padding: 2px 8px;
+    font-size: 11px;
+    margin-right: 5px;
+}
+
+/* Circular initials or icon */
+.ini {
+    display: inline-grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--okbg);
+    color: var(--g2);
+    font-size: 9px;
+    font-weight: 700;
+    margin-right: 9px;
+}
+
+/* User information row */
+.u {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    border-radius: 10px;
+    padding: 11px 14px;
+    margin-bottom: 9px;
+}
+
+    /* Larger initials inside user rows */
+    .u .ini {
+        width: 34px;
+        height: 34px;
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+        font-size: 12px;
+        margin: 0;
+    }
+
+    /* Allows user information to fill remaining space */
+    .u .grow {
+        flex: 1;
+    }
+
+    /* Smaller text under user information */
+    .u small {
+        display: block;
+        opacity: 0.75;
+        font-size: 10.5px;
+    }
+
+    /* Small badge beside a user's name */
+    .u .badge {
+        font-size: 9px;
+        background: #fff;
+        color: var(--g2);
+        border-radius: 5px;
+        padding: 1px 6px;
+        margin-left: 6px;
+        font-weight: 700;
+    }
+
+        /* Different badge style for secondary users */
+        .u .badge.s {
+            background: rgba(255, 255, 255, 0.25);
+            color: #fff;
+        }
+
+/* Message displayed when a section is empty */
+.empty {
+    text-align: center;
+    padding: 90px 20px;
+    color: var(--mut);
+}
+
+/* ===========================
+   Dispatch Schedule Table
+   =========================== */
+
+/* Adds spacing between schedule table rows */
+.dt {
+    border-collapse: separate;
+    border-spacing: 0 8px;
+}
+
+    /* Schedule table cells */
+    .dt td {
+        background: var(--soft);
+        border-top: 0;
+        padding: 14px 12px;
+    }
+
+        /* Rounds the left corners of the first cell */
+        .dt td:first-child {
+            border-radius: 10px 0 0 10px;
+            white-space: nowrap;
+        }
+
+        /* Rounds the right corners of the last cell */
+        .dt td:last-child {
+            border-radius: 0 10px 10px 0;
+        }
+
+    /* Keeps the schedule row background when hovered */
+    .dt tr:hover td {
+        background: var(--soft);
+    }
+
+    /* Highlights late schedule rows */
+    .dt tr.late td {
+        background: color-mix(in srgb, var(--r) 10%, var(--card));
+    }
+
+        /* Adds a red line beside late schedule rows */
+        .dt tr.late td:first-child {
+            box-shadow: inset 3px 0 0 var(--r);
+        }
+
+    /* Makes scheduled rows slightly faded */
+    .dt tr.sched td {
+        opacity: 0.75;
+    }
+
+    /* Style for completed schedule status */
+    .dt .done {
+        color: var(--g2);
+        font-weight: 700;
+        font-size: 11px;
+    }
+
+    /* Adjusts buttons inside the schedule table */
+    .dt .btn {
+        padding: 7px 14px;
+        font-size: 12px;
+    }
+
+/* Simple text link button */
+.lnkb {
+    background: none;
+    color: var(--g2);
+    font-weight: 600;
+    font-size: 12px;
+    padding: 6px;
+}
+
+    /* Underlines the text link when hovered */
+    .lnkb:hover {
+        text-decoration: underline;
+    }
+
+/* Shows an outline when an element is selected using the keyboard */
+:focus-visible {
+    outline: 2px solid var(--g);
+    outline-offset: 2px;
+}
+
+/* Removes animations for users who prefer reduced motion */
+@media (prefers-reduced-motion: reduce) {
+    * {
+        transition: none !important;
+    }
+}
+
+/* ===========================
+   Mobile Navigation Menu
+   =========================== */
+
+/* Mobile menu button is hidden on larger screens */
+.menu-btn {
+    display: none;
+    margin-left: auto;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 8px;
+    background: transparent;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    flex: none;
+}
+
+    /* Changes menu button background when hovered */
+    .menu-btn:hover {
+        background: rgba(255, 255, 255, 0.1);
+    }
+
+    /* Creates the three lines of the menu icon */
+    .menu-btn span {
+        display: block;
+        width: 20px;
+        height: 2px;
+        border-radius: 2px;
+        background: #fff;
+        transition: transform 0.2s, opacity 0.2s;
+    }
+
+/* Rotates the first line when the mobile menu is open */
+nav.open .menu-btn span:nth-child(1) {
+    transform: translateY(7px) rotate(45deg);
+}
+
+/* Hides the middle line when the menu is open */
+nav.open .menu-btn span:nth-child(2) {
+    opacity: 0;
+}
+
+/* Rotates the last line to complete the close icon */
+nav.open .menu-btn span:nth-child(3) {
+    transform: translateY(-7px) rotate(-45deg);
+}
+
+/* Changes navigation layout on smaller screens */
+@media (max-width: 760px) {
+    nav {
+        flex-wrap: wrap;
+        overflow-x: visible;
+        overflow-y: auto;
+        max-height: 100vh;
+        gap: 4px;
+    }
+
+    /* Shows the mobile menu button */
+    .menu-btn {
+        display: flex;
+    }
+
+    /* Hides navigation links and user information by default */
+    nav a,
+    nav .me {
+        display: none;
+        width: 100%;
+    }
+
+    /* Shows navigation links when the menu is open */
+    nav.open a {
+        display: flex;
+    }
+
+    /* Shows user information inside the opened menu */
+    nav.open .me {
+        display: flex;
+        margin-left: 0;
+        padding: 12px 16px 4px;
+        margin-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.12);
+        flex-direction: row-reverse;
+        justify-content: flex-end;
+    }
+
+        /* Aligns small user text to the left */
+        nav.open .me small {
+            text-align: left;
+        }
+
+    /* Removes movement from navigation links on mobile */
+    nav a:hover {
+        transform: none;
+    }
+
+        /* Removes the hover underline on mobile */
+        nav a:hover::after {
+            display: none;
+        }
+}
+
+/* ===========================
+   Modal / Pop-up
+   =========================== */
+
+/* Dark background covering the entire screen */
+.modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.5);
+    display: grid;
+    place-items: center;
+    z-index: 20;
+    padding: 16px;
+}
+
+/* Main content box inside the modal */
+.mbox {
+    background: var(--card);
+    border-radius: 14px;
+    padding: 22px;
+    width: 100%;
+    max-width: 420px;
+    max-height: 90vh;
+    overflow: auto;
+    display: grid;
+    gap: 12px;
+}
+
+    /* Modal heading */
+    .mbox h2 {
+        margin: 0;
+        font-size: 18px;
+    }
+
+    /* Labels and form fields inside the modal */
+    .mbox label {
+        display: grid;
+        gap: 4px;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--mut);
+    }
+
+    /* Makes modal input fields fill the available width */
+    .mbox .in {
+        width: 100%;
+    }
+
+    /* Displays error messages in red */
+    .mbox .err {
+        color: var(--r);
+        font-size: 12px;
+    }
+
+    /* Arranges modal action buttons */
+    .mbox .acts {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+    }
+
+/* Hides notification badges when marked as hidden */
+.bd[hidden] {
+    display: none;
+}
+
+/* ===========================
+   Theme Switcher
+   =========================== */
+
+/* Container for light and dark mode buttons */
+.theme-sw {
+    display: inline-flex;
+    flex: none;
+    margin-left: auto;
+    padding: 3px;
+    gap: 2px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+    /* Individual theme buttons */
+    .theme-sw button {
+        display: grid;
+        place-items: center;
+        width: 30px;
+        height: 30px;
+        padding: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: #d6d3d1;
+        transition: background 0.18s, color 0.18s;
+    }
+
+        /* Theme switcher icons */
+        .theme-sw button .ti {
+            font-size: 16px;
+            line-height: 1;
+        }
+
+        /* Changes theme button appearance when hovered */
+        .theme-sw button:hover {
+            color: #fff;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        /* Highlights the currently selected theme */
+        .theme-sw button.active,
+        .theme-sw button.active:hover {
+            background: var(--g);
+            color: #fff;
+            cursor: default;
+        }
+
+    /* Removes automatic spacing before user information */
+    .theme-sw + .me {
+        margin-left: 0;
+    }
+
+/* Adjusts theme switcher layout on mobile */
+@media (max-width: 760px) {
+    .logo {
+        order: 1;
+    }
+
+    .theme-sw {
+        order: 2;
+        margin-left: auto;
+    }
+
+    .menu-btn {
+        order: 3;
+        margin-left: 6px;
+    }
+
+    nav a, nav .me {
+        order: 4;
+    }
+
+    /* Makes theme buttons smaller on mobile */
+    .theme-sw button {
+        width: 28px;
+        height: 28px;
+    }
+}
+
+/* Changes red status pill colors in dark mode */
+:root[data-theme="dark"] .pill.rd {
+    background: #4a1f1b;
+    color: #fca5a5;
+}
+
+/* Also applies the red pill colors for automatic dark mode */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .pill.rd {
+        background: #4a1f1b;
+        color: #fca5a5;
+    }
+}
+
+/* ===========================
+   Toast Notifications
+   =========================== */
+
+/* Positions notification messages at the bottom-right */
+.toasts {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    display: grid;
+    gap: 8px;
+    z-index: 30;
+    pointer-events: none;
+}
+
+/* General notification message style */
+.toast {
+    background: var(--ink);
+    color: var(--bg);
+    border-left: 4px solid var(--g);
+    padding: 12px 16px;
+    border-radius: 10px;
+    font-weight: 600;
+    font-size: 13px;
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+    opacity: 0;
+    transform: translateY(12px);
+    transition: opacity 0.25s, transform 0.25s;
+}
+
+    /* Shows the notification with a smooth animation */
+    .toast.show {
+        opacity: 1;
+        transform: none;
+    }
+
+    /* Changes the notification border to red for errors */
+    .toast.err {
+        border-left-color: var(--r);
+    }
+
+/* Adjusts notification position on mobile */
+@media (max-width: 760px) {
+    .toasts {
+        left: 16px;
+        right: 16px;
+        bottom: 16px;
+    }
+}
+
+/* ===========================
+   Icons and Extra Styling
+   =========================== */
+
+/* General size and appearance of icons */
+.i {
+    width: 15px;
+    height: 15px;
+    flex: none;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Icon size inside the user avatar */
+.av .i {
+    width: 15px;
+    height: 15px;
+}
+
+/* Improves card appearance with rounded corners and shadows */
+.c {
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 1px 2px rgba(28, 25, 23, 0.04), 0 10px 28px rgba(28, 25, 23, 0.05);
+}
+
+/* Allows decorative circles to appear inside colored cards */
+.red,
+.grn {
+    position: relative;
+    overflow: hidden;
+}
+
+    /* Creates a soft decorative circle in the corner */
+    .red::before,
+    .grn::before {
+        content: "";
+        position: absolute;
+        right: -36px;
+        bottom: -46px;
+        width: 150px;
+        height: 150px;
+        border-radius: 50%;
+        background: rgba(255, 255, 255, 0.07);
+        pointer-events: none;
+    }
+
+    /* Keeps card content above the decorative circle */
+    .red > *,
+    .grn > * {
+        position: relative;
+    }
+
+/* Aligns button text and icons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+    /* Special style for date buttons */
+    .btn.date-btn {
+        border-color: var(--line);
+        font-weight: 500;
+        gap: 9px;
+    }
+
+/* Aligns title text and its icon */
+.ttl {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* ===========================
+   Search Box
+   =========================== */
+
+/* Keeps the search icon and input together */
+.srch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+    /* Positions the search icon inside the input */
+    .srch .i {
+        position: absolute;
+        left: 12px;
+        color: var(--mut);
+        pointer-events: none;
+    }
+
+    /* Adds space so the search text does not overlap the icon */
+    .srch .in {
+        padding-left: 34px;
+    }
+
+/* Adds more spacing between navigation links */
+nav a {
+    gap: 8px;
+}
+
+/* Adds a small gap before notification badges */
+nav .bd {
+    margin-left: 2px;
+}
+
+/* Message shown when a search has no matching results */
+.no-match td {
+    text-align: center;
+    color: var(--mut);
+    padding: 28px 12px;
+}
+
+/* Prevents the no-results row from changing color when hovered */
+.no-match:hover {
+    background: transparent;
+}
+
+/* ===========================
+   Table Column Sizes
+   =========================== */
+
+/* Keeps table columns at fixed widths */
+table.fixed {
+    table-layout: fixed;
+    min-width: 640px; /* Allows sideways scrolling on small screens */
+}
+
+/* Sets the width of each activity table column */
+.act-table th:nth-child(1) {
+    width: 34%;
+}
+
+.act-table th:nth-child(2) {
+    width: 30%;
+}
+
+.act-table th:nth-child(3) {
+    width: 18%;
+}
+
+.act-table th:nth-child(4) {
+    width: 18%;
+}
+
+/* Sets the width of each directory table column */
+.dir.fixed th:nth-child(1) {
+    width: 28%;
+}
+
+.dir.fixed th:nth-child(2) {
+    width: 34%;
+}
+
+.dir.fixed th:nth-child(3) {
+    width: 18%;
+}
+
+.dir.fixed th:nth-child(4) {
+    width: 20%;
+}
+
+/* Hides extra table rows until the Show All button is used */
+table.collapsed tbody tr.more {
+    display: none;
+}
+
+/* ===========================
+   Button Improvements
+   =========================== */
+
+/* Adds rounded corners and smooth hover effects */
+.btn {
+    border-radius: 10px;
+    font-weight: 600;
+    transition: background 0.15s, box-shadow 0.15s, transform 0.05s;
+}
+
+    /* Adds a shadow when the main button is hovered */
+    .btn:hover {
+        box-shadow: 0 4px 14px rgba(31, 122, 58, 0.28);
+    }
+
+    /* Removes the shadow from secondary buttons */
+    .btn.o:hover {
+        box-shadow: none;
+        background: var(--soft);
+    }
+
+    /* Slightly moves buttons down when clicked */
+    .btn:active,
+    .act-btn:active {
+        transform: translateY(1px);
+    }
+
+    /* Adds an outline when buttons are selected using the keyboard */
+    .btn:focus-visible,
+    .act-btn:focus-visible,
+    .act-link:focus-visible {
+        outline: 2px solid var(--g, #1f7a3a);
+        outline-offset: 2px;
+    }
+
+    /* Makes disabled buttons look faded */
+    .btn:disabled,
+    .act-btn:disabled,
+    .act-link:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        box-shadow: none;
+        transform: none;
+    }
+
+/* Solid action button inside a table row */
+.act-btn {
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 14px;
+    background: var(--g, #1f7a3a);
+    color: #fff;
+    font: 700 11px/1 inherit;
+    cursor: pointer;
+    transition: background 0.15s, box-shadow 0.15s, transform 0.05s;
+}
+
+    /* Adds a shadow when the action button is hovered */
+    .act-btn:hover {
+        box-shadow: 0 4px 12px rgba(31, 122, 58, 0.3);
+    }
+
+/* Text-style action button inside a table row */
+.act-link {
+    border: 0;
+    border-radius: 8px;
+    padding: 8px 10px;
+    background: transparent;
+    color: var(--g2, #166534);
+    font: 700 11px/1 inherit;
+    cursor: pointer;
+    transition: background 0.15s;
+}
+
+    /* Adds a light green background when hovered */
+    .act-link:hover {
+        background: rgba(31, 122, 58, 0.1);
+    }
+
+/* Displays completed status with a green check style */
+.done {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--g2, #166534);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+}
+
+/* Small label used to show live GPS status */
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--soft);
+    color: var(--mut);
+    font-size: 11px;
+}
+
+/* ===========================
+   Logistics Schedule
+   =========================== */
+
+/* Shows the schedule as separate row cards */
+.ttl-text small {
+    display: block;
+    font-weight: 400;
+    color: var(--mut);
+}
+
+/* Aligns clock icons and text */
+.clk {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* Adds spacing between dispatch schedule rows */
+table.dt {
+    border-collapse: separate;
+    border-spacing: 0 10px;
+}
+
+    /* Makes schedule table headers transparent */
+    table.dt thead th {
+        background: transparent;
+        padding: 0 14px 2px;
+    }
+
+    /* Removes the normal hover background from schedule rows */
+    table.dt tbody tr:hover {
+        background: transparent;
+    }
+
+    /* Styles each schedule row like a separate card */
+    table.dt tbody td {
+        background: var(--soft);
+        border: 0;
+        padding: 14px;
+        vertical-align: middle;
+    }
+
+        /* Rounds the left side of schedule rows */
+        table.dt tbody td:first-child {
+            border-radius: 12px 0 0 12px;
+        }
+
+        /* Rounds the right side of schedule rows */
+        table.dt tbody td:last-child {
+            border-radius: 0 12px 12px 0;
+        }
+
+    /* Highlights late deliveries or pick-ups */
+    table.dt tbody tr.late td {
+        background: var(--warnbg, #fdf0ee);
+    }
+
+        /* Adds a red line to late schedule rows */
+        table.dt tbody tr.late td:first-child {
+            box-shadow: inset 3px 0 0 var(--r);
+        }
+
+    /* Sets the width of each schedule column */
+    table.dt th:nth-child(1) {
+        width: 17%;
+    }
+
+    table.dt th:nth-child(2) {
+        width: 29%;
+    }
+
+    table.dt th:nth-child(3) {
+        width: 20%;
+    }
+
+    table.dt th:nth-child(4) {
+        width: 16%;
+    }
+
+    table.dt th:nth-child(5) {
+        width: 18%;
+    }
+
+/* Highlights input fields containing invalid values */
+.in:user-invalid {
+    border-color: var(--r);
+}
+
+/* Allows the GPS refresh chip to work as a button */
+button.chip {
+    font-family: inherit;
+    cursor: pointer;
+}
+
+    /* Changes refresh button background when hovered */
+    button.chip:hover {
+        background: var(--card, #fff);
+        color: var(--ink);
+    }
+
+/* ===========================
+   Dashboard Date Picker
+   =========================== */
+
+/* Holds the date button and hidden date input together */
+.date-wrap {
+    position: relative;
+    display: inline-flex;
+}
+
+/* Keeps the actual date input invisible under the button */
+.date-input {
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    width: 100%;
+    height: 0;
+    padding: 0;
+    border: 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* Friendly error message card */
+.err-card {
+    padding: 40px 20px;
+}
+
+    /* Centers the error card heading */
+    .err-card h3 {
+        justify-content: center;
+        margin-bottom: 6px;
+    }
+
+    /* Styles additional error information */
+    .err-card details {
+        display: inline-block;
+        margin-top: 18px;
+        font-size: 12px;
+        text-align: left;
+    }
+
+    /* Styles the clickable error details heading */
+    .err-card summary {
+        cursor: pointer;
+        color: var(--mut);
+    }
+
+/* Makes sure hidden elements are not displayed */
+[hidden] {
+    display: none !important;
+}
+
+/* Small button used to clear the selected dashboard date */
+.date-clear {
+    width: 34px;
+    margin-left: 6px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: transparent;
+    color: var(--mut);
+    font: inherit;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+    /* Changes the clear button appearance when hovered */
+    .date-clear:hover {
+        background: var(--soft);
+        color: var(--ink);
+    }
+
+/* Friendly message shown when a list is empty */
+.empty-note {
+    padding: 18px 8px;
+    text-align: center;
+    color: var(--mut);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Makes empty messages readable on colored cards */
+.grn .empty-note,
+.red .empty-note {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+/* Centers messages inside empty table rows */
+.empty-row td {
+    text-align: center;
+    color: var(--mut);
+    padding: 28px 12px;
+}
+
+/* Removes hover background from empty table rows */
+.empty-row:hover {
+    background: transparent;
+}
+
+/* Changes empty row text color inside green sections */
+.grn .empty-row td {
+    color: #d1fae5;
+}
+
+/* ===========================
+   Edit and Delete Buttons
+   =========================== */
+
+/* Groups edit and delete buttons together */
+.row-btns {
+    display: inline-flex;
+    gap: 4px;
+    margin-left: 10px;
+}
+
+/* General style for small icon buttons */
+.icon-btn {
+    display: inline-grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--mut);
+    cursor: pointer;
+    transition: background 0.15s, color 0.15s;
+}
+
+    /* Changes icon button background when hovered */
+    .icon-btn:hover {
+        background: var(--soft);
+        color: var(--ink);
+    }
+
+    /* Highlights delete buttons in red */
+    .icon-btn.danger:hover {
+        background: rgba(192, 57, 43, 0.12);
+        color: var(--r);
+    }
+
+    /* Adds an outline when an icon button is selected */
+    .icon-btn:focus-visible {
+        outline: 2px solid var(--g, #1f7a3a);
+        outline-offset: 1px;
+    }
+
+/* Changes icon button color inside green sections */
+.grn .icon-btn {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+    /* Changes icon button background when hovered inside green sections */
+    .grn .icon-btn:hover {
+        background: rgba(255, 255, 255, 0.18);
+        color: #fff;
+    }
+
+/* Aligns action buttons to the right side of table cells */
+td.actions {
+    text-align: right;
+    white-space: nowrap;
+}
+
+/* ===========================
+   Farmer Directory
+   =========================== */
+
+/* Sets the width of the five farmer directory columns */
+.dir.fixed th:nth-child(1) {
+    width: 26%;
+}
+
+.dir.fixed th:nth-child(2) {
+    width: 28%;
+}
+
+.dir.fixed th:nth-child(3) {
+    width: 16%;
+}
+
+.dir.fixed th:nth-child(4) {
+    width: 18%;
+}
+
+.dir.fixed th:nth-child(5) {
+    width: 12%;
+}
+
+/* Message displayed in the confirmation pop-up */
+.confirm-text {
+    margin: 4px 0 18px;
+    color: var(--mut);
+    line-height: 1.5;
+}
+
+/* Red button used for dangerous actions */
+.btn.danger-btn {
+    background: var(--r);
+}
+
+    /* Adds a shadow when the delete button is hovered */
+    .btn.danger-btn:hover {
+        box-shadow: 0 4px 14px rgba(192, 57, 43, 0.35);
+    }
+
+/* Rows displayed inside the recently deleted pop-up */
+.del-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+    /* Smaller text inside deleted rows */
+    .del-row small {
+        display: block;
+        color: var(--mut);
+    }
+
+/* ===========================
+   Catalog and History Tables
+   =========================== */
+
+/* Sets a minimum width so table content stays readable */
+table.hist {
+    min-width: 720px;
+}
+
+/* Prevents table text from wrapping into multiple lines */
+.hist th,
+.hist td {
+    white-space: nowrap;
+}
+
+    /* Keeps the action column as small as possible */
+    .hist td.actions {
+        width: 1%;
+    }
+
+/* ===========================
+   Login Page
+   =========================== */
+
+/* Centers the login form on the screen */
+.login-wrap {
+    min-height: 100vh;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+}
+
+/* Main login form container */
+.login {
+    width: 100%;
+    max-width: 360px;
+    display: grid;
+    gap: 12px;
+    text-align: center;
+
+}
+
+    /* Login page heading */
+    .login h1 {
+        margin: 0;
+        font-size: 20px;
+    }
+
+/* Login page logo */
+.login-logo {
+    width: 72px;
+    height: 72px;
+    border-radius: 50%;
+    object-fit: cover;
+    margin: 0 auto;
+}
+
+/* Login form labels */
+.login label {
+    display: grid;
+    gap: 4px;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mut);
+}
+.login .btn {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    width: 100%;
+    padding: 12px;
+}
+/* Makes login input fields fill the form */
+.login .in {
+    width: 100%;
+    font-size: 18px;
+    text-align: center;
+
+}
+
+/* Centers the PIN input and adds spacing between numbers */
+.login input[name="pin"] {
+    text-align: center;
+    letter-spacing: 0.5em;
+}
+
+/* Displays login error messages in red */
+.login .err {
+    color: var(--r);
+    font-size: 13px;
+    min-height: 1.2em;
+}
+
+/* Logout button inside the navigation bar */
+.logout {
+    background: transparent;
+    color: #fff;
+    border: 1px solid rgba(255, 255, 255, 0.3);
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+    /* Changes logout button background when hovered */
+    .logout:hover {
+        background: rgba(255, 255, 255, 0.12);
+    }
+.pinbox {
+    position: relative;
+    display: block;
+}
+
+.login .pinbox .in {
+    padding-left: 44px;
+    padding-right: 44px;
+}
+
+.eye {
+    position: absolute;
+    right: 6px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: 0;
+    padding: 8px;
+    color: var(--mut);
+    cursor: pointer;
+    line-height: 0;
+}
+
+    .eye .slash {
+        display: none;
+    }
+
+    .eye.on .slash {
+        display: inline;
+    }
+
+input::-ms-reveal, input::-ms-clear {
+    display: none;
+}
+/* hides Edge's own eye so there aren't two */
+
+/* Login lock countdown */
+#count {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin: 4px 0 10px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--warnbg);
+    color: var(--warnink);
+    border: 1px solid var(--r);
+    font-size: 14px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums; /* digits keep the same width, so the text doesn't jump */
+    text-align: center;
+}
+
+    #count:empty {
+        display: none;
+    }
+
+    #count::before {
+        content: "🔒";
+        font-size: 16px;
+    }
+/* Restore + Delete buttons in the "Recently deleted" pop-up */
+.del-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.btn.danger-outline {
+    background: transparent;
+    border: 1px solid var(--r);
+    color: var(--r);
+}
+
+    .btn.danger-outline:hover {
+        background: rgba(192, 57, 43, 0.1);
+        box-shadow: none;
+    }
+
+/* ===================================================================
+   Sales table
+   =================================================================== */
+.g4 {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 16px;
+    margin-bottom: 16px;
+}
+
+@media (max-width: 960px) {
+    .g4 {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 520px) {
+    .g4 {
+        grid-template-columns: 1fr;
+    }
+}
+
+.stat .lbl {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.stat .val {
+    margin: 6px 0 2px;
+    font-size: 28px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+}
+
+.stat .sub {
+    font-size: 12px;
+}
+
+.stat:not(.grn) .lbl,
+.stat:not(.grn) .sub {
+    color: var(--mut);
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+    .filters .in {
+        min-width: 170px;
+    }
+
+.sales-table th:nth-child(1) {
+    width: 12%;
+}
+
+.sales-table th:nth-child(2) {
+    width: 16%;
+}
+
+.sales-table th:nth-child(3) {
+    width: 22%;
+}
+
+.sales-table th:nth-child(4) {
+    width: 10%;
+}
+
+.sales-table th:nth-child(5) {
+    width: 12%;
+}
+
+.sales-table th:nth-child(6) {
+    width: 14%;
+}
+
+.sales-table th:nth-child(7) {
+    width: 14%;
+}
+
+.sales-table .num {
+    text-align: right;
+}
+
+/* ===================================================================
+   Tabs (Catalog and History pages)
+   =================================================================== */
+.tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 16px;
+}
+
+    .tabs button {
+        white-space: nowrap;
+        background: var(--card);
+        color: var(--mut);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 8px 16px;
+        font: inherit;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+        .tabs button:hover:not(.on) {
+            color: var(--ink);
+        }
+
+        .tabs button.on {
+            background: var(--g);
+            border-color: var(--g);
+            color: #fff;
+        }
+
+        .tabs button .cnt {
+            margin-left: 6px;
+            font-size: 11px;
+            opacity: 0.75;
+        }
+
+/* Right-aligns number columns in the Catalog and History tables */
+.hist .num {
+    text-align: right;
+}

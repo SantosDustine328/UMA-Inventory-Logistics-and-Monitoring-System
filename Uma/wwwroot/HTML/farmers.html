@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Farmers - UMA</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="/CSS/style.css">
+    <link rel="icon" href="../Images/logo.jpg">
+</head>
+<body>
+    <nav data-active="farmers"></nav>
+    <main></main>
+
+    <script src="/JS/script.js"></script>
+    <script>
+        // ===== Farmers page =====
+        async function loadFarmers() {
+            const [f, deleted] = await Promise.all([api("/api/farmers"), api("/api/deleted/farmer")]);
+            RECORDS.farmer = f;
+
+            const rankRow = (x) => `
+                <div class="rel">
+                    <div class="row"><b style="font-size:12px">${esc(x.name)} <span style="font-weight:400;opacity:.7">(${esc(x.farm_location)})</span></b><span style="font-size:11px">${esc(x.reliability_rating)} • ${x.deliveries} Deliveries</span></div>
+                    ${bar(x.pct, x.pct < 85 ? "a" : "")}
+                </div>`;
+
+            const harvestRow = (x) => `
+                <div class="mini"><span class="ico" style="margin:0">❀</span>
+                    <div style="flex:1"><b style="font-size:12px">${esc(x.name)}</b>
+                        <div class="mut">${esc(x.veg || "No deliveries yet")}</div>
+                    </div>
+                    <div class="mut" style="text-align:right">${esc(x.harvest_schedule)}</div>
+                </div>`;
+
+            const directoryRow = (x) => `
+                <tr>
+                    <td>
+                        <span class="ini">${init(x.name)}</span>${esc(x.name)}
+                        <small style="margin-left:33px;font-weight:400">${esc(x.farm_location)}</small>
+                    </td>
+                    <td>${(x.veg || "").split(",").filter(Boolean).map((v) => `<span class="ch">${esc(v)}</span>`).join("")}</td>
+                    <td>${x.usual ? x.usual + " kg / batch" : "—"}</td>
+                    <td class="mut">${esc(x.contact_number)}</td>
+                    <td class="actions">${rowButtons("farmer", x.farmer_id, x.name)}</td>
+                </tr>`;
+
+            return `
+                <div class="hd"><h1>Farmers</h1><span class="tag">ACTIVE NETWORK: ${f.length} GROWERS</span>
+                    <div class="sp">
+                        <span class="srch">${icon("search")}<input class="in" placeholder="Search…" aria-label="Search farmer"></span>
+                        <button class="btn" data-form="farmer">${icon("user-plus")} Add Farmer</button>
+                        ${deletedButton("farmer", deleted.length)}
+                    </div>
+                </div>
+
+                <div class="g2" style="margin-bottom:16px">
+                    <div class="c grn">
+                        <h3>Farmer Reliability Ranking ${f.length ? pill("Top " + Math.min(4, f.length)) : ""}</h3>
+                        <div class="mut" style="color:#d1fae5;margin:-8px 0 12px">Reliability rating and deliveries on record</div>
+                        ${f.slice(0, 4).map(rankRow).join("") || emptyNote("No farmers yet. Add a farmer to see the reliability ranking.")}
+                    </div>
+                    <div class="c tan">
+                        <h3>Harvest Schedule ${pill(f.length + " Growers", "ok")}</h3>
+                        <div class="mut" style="margin:-8px 0 12px">When each farmer usually brings produce in</div>
+                        ${f.slice(0, 4).map(harvestRow).join("") || emptyNote("No harvest schedules yet.")}
+                    </div>
+                </div>
+
+                <div class="c">
+                    <h3>Farmer Directory <small style="font-weight:500">Primary Central Luzon Producers</small></h3>
+                    <div class="wrap">
+                        <table class="dir fixed">
+                            <thead>
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Vegetables</th>
+                                    <th>Usual kg</th>
+                                    <th>Contact</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${f.map(directoryRow).join("") || '<tr class="empty-row"><td colspan="5">No farmers registered yet. Use “Add Farmer” to add the first one.</td></tr>'}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>`;
+        }
+        render(loadFarmers);
+    </script>
+</body>
+</html>

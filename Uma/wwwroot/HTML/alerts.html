@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Alerts - UMA</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="/CSS/style.css">
+    <link rel="icon" href="../Images/logo.jpg">
+</head>
+<body>
+    <nav data-active="alerts"></nav>
+    <main></main>
+    <script src="/JS/script.js"></script>
+    <script>
+    async function loadAlerts() {
+        const a = await api("/api/alerts");
+        const critical = a.open.filter((x) => x.alert_type === "Spoiling").length;
+        return `
+            <div class="hd"><h1>Alerts</h1><span class="tag">BASED ON BATCH AGE VS. SHELF LIFE</span>
+            <div class="sp">${pill(critical + " Critical • " + a.lowStock.length + " Restock Needed", "gy")}
+                </div>
+            </div>
+            <div class="g2">
+                <div class="c red" style="min-height:300px">
+                <h3>⚠ Spoilage Risk (Immediate Attention Required) ${pill(a.open.length + " OPEN")}</h3>
+        ${a.open.map((x) => `
+                <div class="lr"><span class="ico" style="margin:0;background:rgba(255,255,255,.15)">❀</span>
+                    <div class="grow"><b>${esc(x.b.veg)}</b><small>In stock ${x.b.age} day${x.b.age === 1 ? "" : "s"} (Max: ${x.b.shelf}) • ${n1(x.b.left)} kg</small>
+                    </div>${pill(x.alert_type, x.alert_type === "Spoiling" ? "w" : "a")}<button class="wb" data-resolve="${x.alert_id}">Mark handled</button>
+                </div>`).join("") || '<div class="lr">✓ Nothing is at risk right now.</div>'}
+                <div class="ft"><span>✓ Alerts are generated from batch age vs. shelf life</span><span>Total At Risk: ${n1(a.atRisk)} kg</span>
+                </div>
+                </div>
+                <div>
+                <div class="c" style="margin-bottom:16px">
+                    <h3>Risky pick-ups <small>TRIP VS. SHELF LIFE</small></h3>
+            ${a.risky.map((r) => `
+                    <div class="mini tan" style="display:block;background:var(--soft)">
+                    <div class="row"><b>${esc(r.veg)} · ${esc(r.name)}</b>${pill(r.risk === "Will spoil" ? "Will spoil on the way" : "Risky trip", r.risk === "Will spoil" ? "rd" : "a")}
+                    </div>
+                    <div class="mut">${r.days === 0 ? "Same-day trip" : r.days + " day" + (r.days === 1 ? "" : "s") + " trip"} · shelf life ${r.shelf} day${r.shelf === 1 ? "" : "s"} · pick-up ${clock(r.scheduled_time)} ${dayLabel(r.scheduled_time.slice(0, 10)).toLowerCase()}</div>
+                    </div>`).join("") || '<div class="mut">No upcoming pick-up is at risk of spoiling.</div>'}
+                </div>
+                <div class="c" style="margin-bottom:16px">
+                    <h3>Low stock <small>REPLENISH PLAN</small></h3>
+            ${a.lowStock.map((v) => {
+            const bad = v.kg < a.low / 2;
+            return `
+                    <div class="mini tan" style="display:block;background:var(--soft)">
+                    <div class="row"><b>${esc(v.name)}</b>${pill("Short " + n1(a.low - v.kg) + " kg", bad ? "rd" : "a")}
+                    </div>${bar((v.kg / a.low) * 100, bad ? "r" : "a")}
+                    <div class="row mut" style="margin-top:-6px"><span>Current: <b>${n1(v.kg)} kg left</b></span><span>Safety min: ${a.low} kg</span>
+                    </div>
+                    </div>`;
+        }).join("") || '<div class="mut">Every vegetable is above the safety minimum.</div>'}
+                </div>
+                <div class="c tan">
+                    <h3>◔ Pick-up Reminders <small>${a.reminders.length} Scheduled</small></h3>
+                    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+            ${a.reminders.map((r) => `
+                    <div class="mini" style="display:block"><b>${esc(r.name)}</b>
+                        <div class="mut">${esc(r.loc)}
+                        </div>
+                        <div class="mut" style="margin-top:8px">PICKUP TIME
+                        </div><b>${clock(r.scheduled_time)} ${dayLabel(r.scheduled_time.slice(0, 10)).toLowerCase()}</b>
+                    </div>`).join("") || '<div class="mut">No upcoming pick-ups.</div>'}
+                    </div>
+                </div>
+                </div>
+            </div>`;
+    }
+
+    render(loadAlerts);
+    </script>
+</body>
+</html>

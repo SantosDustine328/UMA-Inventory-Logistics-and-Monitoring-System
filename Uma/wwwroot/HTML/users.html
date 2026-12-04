@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<title>Users - UMA</title>
+	<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+	<link rel="stylesheet" href="/CSS/style.css">
+	<link rel="icon" href="../Images/logo.jpg">
+</head>
+<body>
+	<nav data-active="users"></nav>
+	<main></main>
+
+	<script src="/JS/script.js"></script>
+	<script>
+	async function loadUsers() {
+		const [u, deleted] = await Promise.all([api("/api/staff"), api("/api/deleted/staff")]);
+		RECORDS.staff = u;
+		const isAdmin = (s) => /owner|manager|admin/i.test(s.role);
+		const admins = u.filter(isAdmin).length;
+		return `
+			<div class="hd"><h1>Users</h1><span class="tag">SHIFT STAFFING &amp; ACCESS CONTROLS</span>
+				<div class="sp"><span class="mut">● ${u.length} registered</span><button class="btn" data-form="staff">
+				${icon("user-plus")} Add User</button>
+				${deletedButton("staff", deleted.length)}
+				</div>
+			</div>
+			<div class="g2">
+				<div class="c grn" style="min-height:420px">
+				<h3>Team Members &amp; Permissions <span>${pill(u.length + " Registered")}</span></h3>
+				<div class="mut" style="color:#d1fae5;margin:-8px 0 14px">Cruz Vegetable Trading — Staff Directory
+				</div>
+				${u.map((s) => `
+				<div class="u"><span class="ini">${init(s.name)}</span>
+					<div class="grow"><b>${esc(s.name)}</b><span class="badge ${isAdmin(s) ? "" : "s"}">${isAdmin(s) ? "ADMIN" : "STAFF"}</span><small>${esc(s.role)}</small></div>
+					${!s.has_pin ? pill("No PIN", "a") : s.locked ? pill("Locked", "rd") : ""}${pill(esc(s.contact))}${rowButtons("staff", s.staff_id, s.name)}
+				</div>`).join("") || emptyNote("No users yet. Use “Add User” to add the first one.")}
+				<div class="ft"><span>Staff are recorded on every stock-in, stock-out and delivery</span>
+				</div>
+				</div>
+				<div>
+				<div class="c" style="margin-bottom:14px">
+					<div class="row"><span class="ico">⚿</span>${pill("Tier 1", "ok")}
+					</div>
+					<h3 style="margin:10px 0 4px;font-size:16px">Admin: Full Access</h3>
+					<div class="mut" style="font-size:13px">Full access to inventory, pricing, farmer settlements, cash flow, and team management.
+					</div>
+					<div class="row mut" style="background:var(--soft);padding:8px 10px;border-radius:8px;margin-top:12px"><span>Assigned to: <b>${admins} Member${admins === 1 ? "" : "s"}</b></span><b style="color:var(--g2)">Unrestricted</b>
+					</div>
+				</div>
+				<div class="c" style="margin-bottom:14px">
+					<div class="row"><span class="ico">▤</span>${pill("Tier 2", "gy")}
+					</div>
+					<h3 style="margin:10px 0 4px;font-size:16px">Staff: Operational Access</h3>
+					<div class="mut" style="font-size:13px">Stock-in, stock-out and delivery status updates only. No prices, no users.
+					</div>
+					<div class="row mut" style="background:var(--soft);padding:8px 10px;border-radius:8px;margin-top:12px"><span>Assigned to: <b>${u.length - admins} Members</b></span><b style="color:var(--g2)">Read/Write Ops</b>
+					</div>
+				</div>
+				<div class="c tan mut">ⓘ Need guest scale technician access? Contact Cruz Operations Admin.
+				</div>
+				</div>
+			</div>`;
+	}
+
+	render(loadUsers);
+	</script>
+</body>
+</html>

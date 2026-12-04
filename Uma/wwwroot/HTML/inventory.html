@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>Inventory - UMA</title>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+    <link rel="stylesheet" href="/CSS/style.css">
+    <link rel="icon" href="../Images/logo.jpg">
+</head>
+<body>
+    <nav data-active="inventory"></nav>
+    <main></main>
+
+    <script src="/JS/script.js"></script>
+    <script>
+
+                async function loadInventory() {
+                    const d = await api("/api/inventory");
+                    const max = Math.max(1, ...d.stock.map((v) => v.kg));
+                    const total = d.stock.reduce((t, v) => t + v.kg, 0);
+                    const rate = d.receivedToday ? ((d.rejectKg / d.receivedToday) * 100).toFixed(1) : "0.0";
+                    return `
+                        <div class="hd"><h1>Inventory</h1><span class="tag">${d.fifo.length} BATCHES ON THE FLOOR</span>
+                                                        <div class="sp">${IS_ADMIN ? `<button class="btn o" data-form="reject">${icon("alert")} Log Reject</button>` : ""}
+                            <button class="btn o" data-form="stock_out">⇲ Stock Out</button>
+                            <button class="btn" data-form="stock_in">${icon("plus-circle")} Stock In</button>
+                            </div>
+                        </div>
+                        <div class="g2">
+                            <div class="c grn" style="min-height:480px">
+                            <h3>Sell First (FIFO Prioritization) ${pill("Batch Rotation: ACTIVE")}</h3>
+                            <div class="mut" style="color:#d1fae5;margin:-8px 0 12px">Produce staged by shelf-life urgency • Auto-computed from intake dates
+                            </div>
+                            <div class="wrap">
+                                <table>
+                                <thead>
+                                    <tr>
+                                    <th>Vegetable</th>
+                                    <th>Farmer Partner</th>
+                                    <th>Quantity</th>
+                                    <th>Batch Age</th>
+                                    <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                    ${d.fifo.map((b) => `
+                                    <tr>
+                                    <td><b>${esc(b.veg)}</b></td>
+                                    <td>${esc(b.farmer)}</td>
+                                    <td><b>${n1(b.left)}</b> kg</td>
+                                    <td>${pill(ageText(b.age))}</td>
+                                    <td>${pill(b.status, STATUS[b.status])}</td>
+                                    </tr>`).join("") || '<tr class="empty-row"><td colspan="5">No stock on the floor. Use “Stock In” to record a delivery.</td></tr>'}
+                                </tbody>
+                                </table>
+                            </div>
+                            <div class="ft"><span>✓ ${d.fifo.length} batches • ${n1(total).toLocaleString()} kg on the floor</span><span>Oldest sells first</span>
+                            </div>
+                            </div>
+                            <div>
+                            <div class="c" style="margin-bottom:16px">
+                                <h3>Stock per vegetable <small>Total: ${n1(total).toLocaleString()} kg</small></h3>
+                        ${d.stock.map((v) => {
+                        const low = v.kg < d.low;
+                        return `
+                                <div class="row"><b style="font-size:12px">${esc(v.name)}</b><b>${n1(v.kg)} kg</b>
+                                </div>${bar((v.kg / max) * 100, low ? "r" : "")}
+                                <div class="row mut" style="margin:-8px 0 12px"><span>${v.batches} batch${v.batches === 1 ? "" : "es"} on the floor</span><span style="color:${low ? "var(--r)" : "var(--g2)"};font-weight:600">${low ? "Low Reserve" : "Available"}</span>
+                                </div>`;
+                        }).join("") || emptyNote("No stock on the floor yet. Use “Stock In” to record a delivery.")}
+                            </div>
+                            <div class="c" style="background:var(--warnbg)">
+                                <h3>Rejects Today (kg)${pill("LOGGED AT RECEIVING", "rd")}</h3>
+                                <div class="big" style="color:var(--r);margin:0;font-size:38px">${n1(d.rejectKg)} kg <span class="mut" style="font-size:11px;font-weight:500;letter-spacing:0">• ${rate}% scrap rate across ${n1(d.receivedToday)} kg received</span>
+                                </div>
+                        ${d.rejects.map((r) => `
+                                <div class="row" style="padding:5px 0;color:var(--warnink)"><span><b>${esc(r.veg)}:</b> ${n1(r.kg)} kg</span><span class="mut" style="font-style:italic">${esc(r.reason)}</span>
+                                </div>`).join("") || '<div class="mut" style="padding:8px 0">No rejects recorded today.</div>'}
+                            </div>
+                            </div>
+                        </div>`;
+                }
+
+                render(loadInventory);
+    </script>
+</body>
+</html>
