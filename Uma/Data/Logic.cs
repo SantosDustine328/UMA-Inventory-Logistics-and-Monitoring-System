@@ -4,8 +4,8 @@ namespace Uma;
 
 public record Batch(int Id, int VegetableId, string Veg, int Shelf, string Farmer, double Net, int Age)
 {
-    public double Left { get; set; }                                   
-    public double Ratio => (double)Age / Shelf;                        
+    public double Left { get; set; }
+    public double Ratio => (double)Age / Shelf;
     public string Status => Ratio >= 1 ? "Spoiling" : Ratio >= 0.5 ? "Sell soon" : "Fresh";
 }
 
@@ -29,7 +29,7 @@ public static class Logic
     public static DateTime Now() => TimeZoneInfo.ConvertTime(DateTime.UtcNow, Zone);
     public static DateOnly Today() => DateOnly.FromDateTime(Now());
 
-       public static async Task<List<Stock>> StockPerVeg(UmaDb db)
+    public static async Task<List<Stock>> StockPerVeg(UmaDb db)
     {
         var vegs = await db.Vegetables.AsNoTracking().ToListAsync();
         var ins = await db.StockIns.AsNoTracking().ToListAsync();
@@ -49,7 +49,7 @@ public static class Logic
             .ToList();
     }
 
-    
+
     public static async Task<List<Batch>> Batches(UmaDb db)
     {
         var today = Today();
@@ -68,7 +68,8 @@ public static class Logic
         {
             var net = s.QuantityKg - rejected.GetValueOrDefault(s.StockInId);
             var batch = new Batch(s.StockInId, s.VegetableId, s.Vegetable.Name, s.Vegetable.ShelfLifeDays,
-                s.Farmer.Name, net, today.DayNumber - s.DateReceived.DayNumber) { Left = net - taken.GetValueOrDefault(s.StockInId) };
+                s.Farmer.Name, net, today.DayNumber - s.DateReceived.DayNumber)
+            { Left = net - taken.GetValueOrDefault(s.StockInId) };
             if (batch.Left > 0.005) result.Add(batch);
         }
         return result;
@@ -105,7 +106,7 @@ public static class Logic
         return candidate;
     }
 
-    
+
     public static async Task SyncAlerts(UmaDb db)
     {
         var all = await db.Alerts.ToListAsync();
@@ -143,6 +144,23 @@ public static class Logic
     // ---------- Drivers and estimated delivery time ----------
     public static readonly string[] Vehicles = { "Multicab", "Tricycle Sidecar", "Truck" };
 
+    // Delivery destinations are limited to provinces on the Luzon mainland that a truck can reach by road (Ilocos Region, Cagayan Valley, Cordillera, Central Luzon).
+    // Batanes is left out because it can only be reached by sea or air.
+    public static readonly (string Region, string[] Places)[] Destinations =
+    {
+        ("Ilocos Region", new[] { "Ilocos Norte", "Ilocos Sur", "La Union", "Pangasinan" }),
+        ("Cagayan Valley", new[] { "Cagayan", "Isabela", "Nueva Vizcaya", "Quirino" }),
+        ("Cordillera (CAR)", new[] { "Abra", "Apayao", "Benguet", "Ifugao", "Kalinga", "Mountain Province" }),
+        ("Central Luzon", new[] { "Aurora", "Bataan", "Bulacan", "Nueva Ecija", "Pampanga", "Tarlac", "Zambales" }),
+    };
+    public static bool IsValidDestination(string value) =>
+        Destinations.Any(d => d.Places.Contains(value, StringComparer.Ordinal));
+
+    // Farm locations are written like "Bustos, Bulacan": the province is the part after the last comma.
+    // The Tricycle Sidecar may only be used when the destination is in the same province as the farm.
+    public static bool SameProvince(string? farmLocation, string destination) =>
+        string.Equals((farmLocation ?? "").Split(',').Last().Trim(), destination.Trim(), StringComparison.OrdinalIgnoreCase);
+
     // Only active people whose job title is "Driver" (deleted users and disabled accounts are left out)
     public static IQueryable<Staff> Drivers(UmaDb db) =>
         db.StaffMembers.Where(s => s.DeletedAt == null
@@ -171,6 +189,17 @@ public static class Logic
         var raw = km * 60 / speedKmh + allowanceMinutes;
         return (int)Math.Max(15, Math.Round(raw / 15, MidpointRounding.AwayFromZero) * 15);
     }
+
+    // How many hours a driver can drive in one day. A trip longer than this needs extra days. script.js uses the same rule.
+    public static double MaxDriveHours(IConfiguration cfg)
+    {
+        var hours = cfg.GetValue<double?>("Logistics:MaxDriveHoursPerDay");
+        return hours is > 0 ? hours.Value : 10;
+    }
+
+    // Expected travel in days, counted like the form does: 0 = arrives the same day, 1 = the next day, and so on.
+    public static int TravelDays(int tripMinutes, double maxDriveHours) =>
+        Math.Max(0, (int)Math.Ceiling(tripMinutes / 60.0 / maxDriveHours) - 1);
 
     // ---------- Soft delete: deleted farmers and users can be restored for 30 days ----------
     public const int RestoreDays = 30;
@@ -207,7 +236,15 @@ public static class Logic
     }
     public static object Out(Batch b) => new
     {
-        id = b.Id, vegetable_id = b.VegetableId, veg = b.Veg, shelf = b.Shelf, farmer = b.Farmer,
-        net = b.Net, age = b.Age, left = b.Left, ratio = b.Ratio, status = b.Status,
+        id = b.Id,
+        vegetable_id = b.VegetableId,
+        veg = b.Veg,
+        shelf = b.Shelf,
+        farmer = b.Farmer,
+        net = b.Net,
+        age = b.Age,
+        left = b.Left,
+        ratio = b.Ratio,
+        status = b.Status,
     };
 }

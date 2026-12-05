@@ -62,12 +62,6 @@ using (var scope = app.Services.CreateScope())
     seedDb.Database.ExecuteSqlRaw("IF COL_LENGTH('delivery', 'estimated_distance_km') IS NULL ALTER TABLE delivery ADD estimated_distance_km DECIMAL(7,2) NULL");
     seedDb.Database.ExecuteSqlRaw("IF COL_LENGTH('delivery', 'estimated_duration_minutes') IS NULL ALTER TABLE delivery ADD estimated_duration_minutes INT NULL");
 
-    // Ensure legacy databases match the CLR numeric types. Older versions used
-    // FLOAT for these columns, which SQL Server exposes as Double; EF expects
-    // Decimal for the current model and throws InvalidCastException otherwise.
-    seedDb.Database.ExecuteSqlRaw("IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('delivery') AND name = 'estimated_distance_km') ALTER TABLE delivery ALTER COLUMN estimated_distance_km DECIMAL(7,2) NULL");
-    seedDb.Database.ExecuteSqlRaw("IF EXISTS (SELECT 1 FROM sys.columns WHERE object_id = OBJECT_ID('stock_out_batch') AND name = 'quantity_kg') ALTER TABLE stock_out_batch ALTER COLUMN quantity_kg DECIMAL(10,2) NOT NULL");
-
     // Brand-new database: create the first Admin so someone can log in
     if (!seedDb.StaffMembers.Any())
     {
@@ -232,11 +226,13 @@ app.MapGet("/api/meta", async (UmaDb db, IConfiguration cfg) => new
     .ToListAsync(),
 
     drivers = await Logic.Drivers(db).AsNoTracking().OrderBy(s => s.Name).Select(s => new { id = s.StaffId, name = s.Name }).ToListAsync(),
+    destinations = Logic.Destinations.Select(d => new { region = d.Region, places = d.Places }),
     logistics = new
     {
         speeds = Logic.Vehicles.ToDictionary(v => v, v => Logic.SpeedFor(cfg, v)),
         default_speed = Logic.SpeedFor(cfg, ""),
         allowance = Logic.DelayAllowance(cfg),
+        max_drive_hours = Logic.MaxDriveHours(cfg),
     },
 
     buyers = await db.Buyers.AsNoTracking()
@@ -888,7 +884,10 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
 
             case "delivery":
                 {
-                    if (!Whole("farmer_id", out var farmerId) || !await db.Farmers.AnyAsync(f => f.FarmerId == farmerId && f.DeletedAt == null))
+                    if (!Whole("farmer_id", out var farmerId))
+                        return Bad("Please choose a farmer.");
+                    var farm = await db.Farmers.FirstOrDefaultAsync(f => f.FarmerId == farmerId && f.DeletedAt == null);
+                    if (farm == null)
                         return Bad("Please choose a farmer.");
                     if (!Whole("staff_id", out var staffId) || !await Logic.Drivers(db).AnyAsync(s => s.StaffId == staffId))
                         return Bad("Please choose a driver. Only active users with the Driver role can be assigned.");
@@ -896,10 +895,13 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
                         return Bad(vehicleError);
                     if (!Whole("vegetable_id", out var vegId) || !await db.Vegetables.AnyAsync(v => v.VegetableId == vegId))
                         return Bad("Please choose the vegetable being picked up.");
-                    if (!Whole("travel_days", out var travelDays) || travelDays > 30)
-                        return Bad("Expected travel must be a whole number of days from 0 to 30 (0 = same day).");
-                    if (Check(Required("delivery_destination", "Delivery destination", 250),
-                        Amount("estimated_distance_km", "Estimated distance", 1000, out var km)) is { } fail) return fail;
+                    if (S("delivery_destination").Length == 0)
+                        return Bad("Please choose a delivery destination.");
+                    if (!Logic.IsValidDestination(S("delivery_destination")))
+                        return Bad("Delivery destination must be a province in Northern or Central Luzon. Please choose one from the list.");
+                    if (S("vehicle_used") == "Tricycle Sidecar" && !Logic.SameProvince(farm.FarmLocation, S("delivery_destination")))
+                        return Bad("The Tricycle Sidecar can only be used inside the same province as the farm. Choose a Multicab or Truck for this destination.");
+                    if (Check(Amount("estimated_distance_km", "Estimated distance", 1000, out var km)) is { } fail) return fail;
                     if (!DateTime.TryParse(S("scheduled_time"), CultureInfo.InvariantCulture, DateTimeStyles.None, out var when))
                         return Bad("Scheduled time is not valid.");
                     var now = Logic.Now();
@@ -907,6 +909,7 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
                         return Bad("Scheduled time must be within the last 7 days and the next 90 days.");
 
                     var minutes = Logic.EstimateMinutes(km, Logic.SpeedFor(app.Configuration, S("vehicle_used")), Logic.DelayAllowance(app.Configuration));
+                    var travelDays = Logic.TravelDays(minutes, Logic.MaxDriveHours(app.Configuration));   // worked out from the trip duration, not typed in
 
                     var trip = id == null ? new Delivery() : await db.Deliveries.FirstOrDefaultAsync(x => x.DeliveryId == id.Value);
                     if (trip == null) return Results.NotFound(new { error = "That pick-up no longer exists." });

@@ -28,7 +28,7 @@ const ICONS = {
 const icon = (name) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[name]}</svg>`;
 
 // ---------- Who is logged in (the server still checks everything; this only shapes the screen) ----------
-const USER = (() => { try { return JSON.parse(sessionStorage.getItem("uma-user")); } catch (e) { return null; } })();
+const USER = (() => { try { return JSON.parse(localStorage.getItem("uma-user")); } catch (e) { return null; } })();
 const IS_ADMIN = !!(USER && USER.admin);
 const ON_LOGIN = location.pathname.toLowerCase().endsWith("/login.html");
 if (!USER && !ON_LOGIN) location.replace("/HTML/login.html");
@@ -124,7 +124,7 @@ async function api(url, method, body) {
     }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && !ON_LOGIN) {
-        try { sessionStorage.removeItem("uma-user"); } catch (e) { }
+        try { localStorage.removeItem("uma-user"); } catch (e) { }
         location.replace("/HTML/login.html");
         return new Promise(() => { });   // the page is leaving; show nothing in the meantime
     }
@@ -365,23 +365,100 @@ const FORMS = {
             ["farmer_id", "Farmer / Supplier", "farmers"],
             ["vegetable_id", "Vegetable being picked up", "vegetables"],
             ["pickup", "Pickup location", "pickup"],
-            ["delivery_destination", "Delivery destination", "text", 'minlength="3" maxlength="250" placeholder="Complete address where the vegetables will be delivered"'],
+            ["delivery_destination", "Delivery destination", "destinations"],
             "Transportation information",
             ["staff_id", "Assigned driver", "drivers"],
             ["vehicle_used", "Vehicle", ["Multicab", "Tricycle Sidecar", "Truck"]],
-            ["estimated_distance_km", "Estimated distance (km)", "number", 'min="0.01" max="1000" step="0.01" placeholder="e.g. 12.5"'],
+            ["estimated_distance_km", "Road distance (km)", "number", 'min="0.01" max="1000" step="0.01" placeholder="e.g. 12.5"'],
             ["duration", "Estimated delivery duration", "duration"],
-            ["travel_days", "Expected travel (days)", "number", 'min="0" max="30" step="1" placeholder="0 = same day"'],
+            ["travel_days", "Expected travel (days)", "number", 'min="0" max="30" step="1" placeholder="Calculated automatically"'],
             "Schedule information",
             ["scheduled_time", "Scheduled pickup date and time", "datetime-local"],
         ],
     },
 };
 let META;
+// ---------- Hardcoded distance estimate (no online map or API) ----------
+// Each province is one point (its capital, roughly). Distance = straight line between the two points x ROAD_FACTOR, because roads are not straight.
+// Pickup places are written like "Bustos, Bulacan", so the province is the part after the comma.
+const ROAD_FACTOR = 1.35;
+const SAME_PROVINCE_KM = 20;   // pickup and destination in the same province: a typical trip inside the province
+const PROVINCE_COORDS = {
+    "ilocos norte": [18.1978, 120.5936], "ilocos sur": [17.5747, 120.3869], "la union": [16.6159, 120.3209], "pangasinan": [16.0214, 120.2318],
+    "cagayan": [17.6132, 121.7270], "isabela": [17.1489, 121.8897], "nueva vizcaya": [16.4833, 121.1500], "quirino": [16.5167, 121.5167],
+    "abra": [17.5958, 120.6178], "apayao": [18.0167, 121.1833], "benguet": [16.4565, 120.5893], "ifugao": [16.7833, 121.1167], "kalinga": [17.4189, 121.4443], "mountain province": [17.0872, 120.9769],
+    "aurora": [15.7586, 121.5617], "bataan": [14.6761, 120.5360], "bulacan": [14.8527, 120.8160], "nueva ecija": [15.4900, 121.0000], "pampanga": [15.0286, 120.6898], "tarlac": [15.4755, 120.5963], "zambales": [15.3276, 119.9783],
+    // nearby provinces, in case a farm is located there
+    "metro manila": [14.5995, 120.9842], "rizal": [14.5864, 121.1760], "laguna": [14.2810, 121.4161], "cavite": [14.4297, 120.9367], "batangas": [13.7565, 121.0583],
+};
+function provinceCoords(place) {
+    const text = String(place || "").toLowerCase().trim();
+    const lastPart = text.split(",").pop().trim();
+    if (PROVINCE_COORDS[lastPart]) return [lastPart, PROVINCE_COORDS[lastPart]];
+    const found = Object.keys(PROVINCE_COORDS).sort((a, b) => b.length - a.length).find((k) => text.includes(k));
+    return found ? [found, PROVINCE_COORDS[found]] : null;
+}
+// Estimated road distance in km (one decimal), or null when a place is not in the table
+function estimateRoadKm(pickup, destination) {
+    const a = provinceCoords(pickup), b = provinceCoords(destination);
+    if (!a || !b) return null;
+    if (a[0] === b[0]) return SAME_PROVINCE_KM;
+    const rad = (d) => d * Math.PI / 180;
+    const [lat1, lon1] = a[1], [lat2, lon2] = b[1];
+    const h = Math.sin(rad(lat2 - lat1) / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lon2 - lon1) / 2) ** 2;
+    const straight = 2 * 6371 * Math.asin(Math.sqrt(h));
+    return Math.max(1, Math.round(straight * ROAD_FACTOR * 10) / 10);
+}
+
+// ---------- Real road distance from free, open-source services (no API key) ----------
+// Nominatim (OpenStreetMap) finds the pickup town; OSRM works out the driving route. If either is unreachable, the offline estimate above is used.
+// Both are public community servers meant for light use. For heavy use, run your own OSRM server.
+const ROUTE_CACHE = new Map();
+async function fetchJson(url, ms = 7000) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), ms);
+    try {
+        const res = await fetch(url, { signal: ctl.signal });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        return await res.json();
+    } finally { clearTimeout(timer); }
+}
+async function roadRouteKm(pickupText, destinationProvince) {
+    const key = pickupText + "|" + destinationProvince;
+    if (ROUTE_CACHE.has(key)) return ROUTE_CACHE.get(key);
+    const dest = provinceCoords(destinationProvince);   // the destination is a province, so the route ends at its main town
+    if (!dest) throw new Error("unknown destination");
+    let from = null;
+    try {
+        const found = await fetchJson(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=ph&q=${encodeURIComponent(pickupText + ", Philippines")}`);
+        if (found && found[0]) from = [Number(found[0].lat), Number(found[0].lon)];
+    } catch (e) { /* fall back to the province point below */ }
+    if (!from) {
+        const own = provinceCoords(pickupText);
+        if (!own) throw new Error("unknown pickup place");
+        from = own[1];
+    }
+    const route = await fetchJson(`https://router.project-osrm.org/route/v1/driving/${from[1]},${from[0]};${dest[1][1]},${dest[1][0]}?overview=false`);
+    const meters = route && route.routes && route.routes[0] && route.routes[0].distance;
+    if (!(meters > 0)) throw new Error("no route");
+    const km = Math.max(1, Math.round(meters / 100) / 10);
+    ROUTE_CACHE.set(key, km);
+    return km;
+}
+
+// Used only if the server did not send its own list (the real list lives in Data/Logic.cs)
+const FALLBACK_DESTINATIONS = [
+    { region: "Ilocos Region", places: ["Ilocos Norte", "Ilocos Sur", "La Union", "Pangasinan"] },
+    { region: "Cagayan Valley", places: ["Cagayan", "Isabela", "Nueva Vizcaya", "Quirino"] },
+    { region: "Cordillera (CAR)", places: ["Abra", "Apayao", "Benguet", "Ifugao", "Kalinga", "Mountain Province"] },
+    { region: "Central Luzon", places: ["Aurora", "Bataan", "Bulacan", "Nueva Ecija", "Pampanga", "Tarlac", "Zambales"] },
+];
 
 // Same rule as the server: a trip as long as the shelf life = "Will spoil"; half of it or more = "Risky"
 const tripRisk = (days, shelf) => days >= shelf ? "Will spoil" : days * 2 >= shelf ? "Risky" : null;
 // Estimated delivery time: distance / speed + allowance, rounded to the nearest 15 minutes. Same rule as the server (Logic.EstimateMinutes).
+// Expected travel days from the trip duration: 0 = same day, 1 = next day. A driver can drive about maxHours in one day. Same rule as the server (Logic.TravelDays).
+const tripDays = (minutes, maxHours) => Math.max(0, Math.ceil(minutes / 60 / maxHours) - 1);
 const estimateMinutes = (km, speed, allowance) => Math.max(15, Math.round((km * 60 / speed + allowance) / 15) * 15);
 function durationText(mins) {
     const h = Math.floor(mins / 60), m = mins % 60;
@@ -402,18 +479,25 @@ async function openForm(name, record = null) {
         if (key === "staff_id" && !IS_ADMIN) return "";   // the server fills in the logged-in user
         let input;
         if (Array.isArray(kind)) {
-            input = `<select class="in" name="${key}">${kind.map((o) => `<option>${o}</option>`).join("")}</select>`;
+            const choose = key === "vehicle_used" ? '<option value="">Choose a vehicle…</option>' : "";
+            input = `<select class="in" name="${key}"${choose ? " required" : ""}>${choose}${kind.map((o) => `<option>${o}</option>`).join("")}</select>`;
         } else if (kind === "pickup") {
             input = '<input class="in" data-pickup readonly tabindex="-1" placeholder="Choose a farmer first">';
         } else if (kind === "duration") {
-            input = '<div data-duration style="min-height:20px;font-size:14px;font-weight:600"></div><small class="mut">This is only an estimate. It is not a real road or traffic calculation.</small>';
+            input = '<div data-duration style="min-height:20px;font-size:14px;font-weight:600"></div><small class="mut">Estimate only. Actual time depends on road conditions, traffic, weather, and loading and unloading.</small>';
+        } else if (kind === "destinations") {
+            // Northern & Central Luzon only, grouped by region
+            input = `<select class="in" name="${key}" required><option value="">Choose a destination…</option>` +
+                (META.destinations || FALLBACK_DESTINATIONS).map((g) => `<optgroup label="${esc(g.region)}">${g.places.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join("")}</optgroup>`).join("") +
+                "</select>";
         } else if (META[kind]) {
             const options = META[kind].length
                 ? (kind === "drivers" ? '<option value="">Choose a driver…</option>' : "") + META[kind].map((o) => `<option value="${o.id}">${esc(o.name)}</option>`).join("")
                 : `<option value="">${kind === "drivers" ? "No available drivers found." : "None available"}</option>`;
             input = `<select class="in" name="${key}" required>${options}</select>`;
         } else {
-            input = `<input class="in" name="${key}" type="${kind}" required ${attrs}>`;
+            const extra = kind === "date" ? `value="${ymd(new Date())}" max="${ymd(new Date())}"` : "";
+            input = `<input class="in" name="${key}" type="${kind}" ${attrs} ${extra} required>`;
         }
         return `<label>${label}${input}</label>`;
     };
@@ -454,31 +538,128 @@ async function openForm(name, record = null) {
         showTripNote();
 
     }
-            // New pick-up: show the farmer's farm location as the pickup place, and the estimated delivery time
-            const pickupBox = modal.querySelector("[data-pickup]");
-            if (pickupBox) {
-                const showPickup = () => {
-                    const farmer = (META.farmers || []).find((f) => String(f.id) === form.elements.farmer_id.value);
-                    pickupBox.value = farmer ? farmer.loc : "";
-                };
-                form.elements.farmer_id.addEventListener("change", showPickup);
-                showPickup();
+    // New pick-up: show the farmer's farm location as the pickup place, and the estimated delivery time
+    const pickupBox = modal.querySelector("[data-pickup]");
+    if (pickupBox) {
+        const showPickup = () => {
+            const farmer = (META.farmers || []).find((f) => String(f.id) === form.elements.farmer_id.value);
+            pickupBox.value = farmer ? farmer.loc : "";
+        };
+        form.elements.farmer_id.addEventListener("change", showPickup);
+        showPickup();
+    }
+    // New pick-up: fill in the distance when the farmer or the destination is chosen
+    let loadingRecord = !!record;   // while an old record is being loaded, keep its saved distance
+    const distInput = form.elements.estimated_distance_km;
+    if (distInput && form.elements.delivery_destination && form.elements.farmer_id) {
+        const note = document.createElement("small");
+        note.className = "mut";
+        note.textContent = "Calculated automatically when you choose the farmer and the destination.";
+        distInput.readOnly = true;   // the app works it out; it only opens for typing if it cannot
+        distInput.placeholder = "Calculated automatically";
+        distInput.tabIndex = -1;
+        distInput.after(note);
+        let routeToken = 0, userEdited = false, settingByCode = false;
+        const setKm = (value) => {
+            settingByCode = true;
+            distInput.value = value;
+            distInput.dispatchEvent(new Event("input", { bubbles: true }));
+            settingByCode = false;
+        };
+        distInput.addEventListener("input", () => { if (!settingByCode) userEdited = true; });
+        const autoDistance = async () => {
+            if (loadingRecord) return;
+            const farmer = (META.farmers || []).find((f) => String(f.id) === form.elements.farmer_id.value);
+            const destination = form.elements.delivery_destination.value;
+            if (!farmer || !destination) return;
+            const token = ++routeToken;
+            userEdited = false;
+            distInput.readOnly = true;
+            distInput.placeholder = "Calculated automatically";
+            distInput.tabIndex = -1;
+            // Show the offline estimate straight away, then replace it with the real road distance when it arrives
+            const offline = estimateRoadKm(farmer.loc, destination);
+            setKm(offline === null ? "" : offline);
+            note.textContent = "Looking up the road distance…";
+            try {
+                const km = await roadRouteKm(farmer.loc, destination);
+                if (token !== routeToken || userEdited) return;
+                setKm(km);
+                note.textContent = `Road distance from OpenStreetMap data (OSRM): about ${km} km, to the main town of ${destination}.`;
+            } catch (err) {
+                if (token !== routeToken || userEdited) return;
+                if (offline === null) {
+                    // Nothing could be calculated, so let the person type the distance
+                    distInput.readOnly = false;
+                    distInput.tabIndex = 0;
+                    distInput.placeholder = "Type the distance in km";
+                    note.textContent = `Could not work out the distance from “${farmer.loc}” to ${destination}. Please type it.`;
+                } else {
+                    note.textContent = `The online route service is not reachable, so this is an offline estimate of about ${offline} km (straight line × ${ROAD_FACTOR}).`;
+                }
             }
-            const durationBox = modal.querySelector("[data-duration]");
-            if (durationBox) {
-                const showDuration = () => {
-                    const typed = form.elements.estimated_distance_km.value.trim();
-                    const km = Number(typed);
-                    if (typed === "") { durationBox.textContent = "Type the estimated distance to see the estimate."; return; }
-                    if (!Number.isFinite(km) || km <= 0) { durationBox.textContent = "The distance must be a number greater than 0."; return; }
-                    const L = META.logistics;
-                    const speed = L.speeds[form.elements.vehicle_used.value] || L.default_speed;
-                    durationBox.innerHTML = `${durationText(estimateMinutes(km, speed, L.allowance))} <small class="mut" style="font-weight:400">(${km} km at about ${speed} km/h, plus ${L.allowance} minutes for traffic, loading and unloading)</small>`;
-                };
-                form.addEventListener("input", showDuration);
-                form.addEventListener("change", showDuration);
-                showDuration();
+        };
+        form.elements.farmer_id.addEventListener("change", autoDistance);
+        form.elements.delivery_destination.addEventListener("change", autoDistance);
+    }
+    // Tricycle Sidecar: only for pick-ups inside the same province as the farm
+    const vehicleSel = form.elements.vehicle_used;
+    if (vehicleSel && form.elements.delivery_destination && form.elements.farmer_id) {
+        const vNote = document.createElement("small");
+        vNote.style.color = "var(--r)";
+        vehicleSel.after(vNote);
+        const checkTricycle = () => {
+            const farmer = (META.farmers || []).find((f) => String(f.id) === form.elements.farmer_id.value);
+            const destination = form.elements.delivery_destination.value;
+            const farmProvince = farmer ? String(farmer.loc || "").split(",").pop().trim().toLowerCase() : "";
+            const bad = vehicleSel.value === "Tricycle Sidecar" && farmer && destination && farmProvince !== destination.toLowerCase();
+            const msg = bad ? `The Tricycle Sidecar can only be used inside the same province as the farm (${farmProvince ? farmer.loc.split(",").pop().trim() : "unknown"}). Choose a Multicab or Truck for ${destination}.` : "";
+            vNote.textContent = msg;
+            vehicleSel.setCustomValidity(msg);   // also stops the form from saving
+        };
+        vehicleSel.addEventListener("change", checkTricycle);
+        form.elements.farmer_id.addEventListener("change", checkTricycle);
+        form.elements.delivery_destination.addEventListener("change", checkTricycle);
+        modal.checkTricycle = checkTricycle;
+    }
+    const durationBox = modal.querySelector("[data-duration]");
+    if (durationBox) {
+        // Expected travel (days) is worked out from the duration, so it is read-only
+        const travelInput = form.elements.travel_days;
+        const travelNote = document.createElement("small");
+        travelNote.className = "mut";
+        travelInput.readOnly = true;
+        travelInput.tabIndex = -1;
+        travelInput.after(travelNote);
+        const setDays = (days, text) => {
+            const value = days === null ? "" : String(days);
+            travelNote.textContent = text;
+            if (travelInput.value !== value) {
+                travelInput.value = value;
+                travelInput.dispatchEvent(new Event("input", { bubbles: true }));   // lets the spoilage warning update
             }
+        };
+        const showDuration = () => {
+            const waiting = "Calculated from the trip duration.";
+            const typed = form.elements.estimated_distance_km.value.trim();
+            const km = Number(typed);
+            if (typed === "") { durationBox.textContent = form.elements.estimated_distance_km.readOnly ? "Choose the farmer and the destination to see the estimate." : "Type the road distance to see the estimate."; setDays(null, waiting); return; }
+            if (!Number.isFinite(km) || km <= 0) { durationBox.textContent = "The distance must be a number greater than 0."; setDays(null, waiting); return; }
+            const L = META.logistics;
+            if (!form.elements.vehicle_used.value) { durationBox.textContent = "Choose a vehicle to see the estimate."; setDays(null, waiting); return; }
+            const speed = L.speeds[form.elements.vehicle_used.value] || L.default_speed;
+            const minutes = estimateMinutes(km, speed, L.allowance);
+            durationBox.innerHTML = `${durationText(minutes)} <small class="mut" style="font-weight:400">(${km} km at about ${speed} km/h, plus ${L.allowance} minutes for traffic, loading and unloading)</small>`;
+            const maxHours = L.max_drive_hours || 10;
+            const days = tripDays(minutes, maxHours);
+            setDays(days, days === 0
+                ? "Same-day trip."
+                : `Arrives ${days === 1 ? "the next day" : `after ${days} days`}: the drive is longer than ${maxHours} hours in one day.`);
+        };
+        form.addEventListener("input", showDuration);
+        form.addEventListener("change", showDuration);
+        showDuration();
+    }
 
     // editing: fill the form with the saved values
     if (record) {
@@ -494,6 +675,11 @@ async function openForm(name, record = null) {
         if (name === "delivery") {
             form.elements.farmer_id.dispatchEvent(new Event("change"));
             form.elements.estimated_distance_km.dispatchEvent(new Event("input", { bubbles: true }));
+            // A saved destination that is not on the Northern & Central Luzon list (older free-text entries): ask for a valid one
+            if (form.elements.delivery_destination.selectedIndex < 0) {
+                form.elements.delivery_destination.value = "";
+                modal.querySelector(".err").textContent = `The saved destination (${record.delivery_destination || "none"}) is not in Northern or Central Luzon. Please choose a destination from the list.`;
+            }
             // A saved driver who is not a Driver any more (or never was) is not in the list: ask for a real driver
             if (form.elements.staff_id && form.elements.staff_id.selectedIndex < 0) {
                 form.elements.staff_id.value = "";
@@ -501,6 +687,9 @@ async function openForm(name, record = null) {
             }
         }
     }
+
+    loadingRecord = false;
+    if (modal.checkTricycle) modal.checkTricycle();
 
     // new stock-in / stock-out: preselect the logged-in user
     const who = form.elements.staff_id;
@@ -777,7 +966,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.q
 document.addEventListener("click", async (e) => {
     if (!e.target.closest("[data-logout]")) return;
     try { await api("/api/auth/logout", "POST"); } catch (err) { }
-    try { sessionStorage.removeItem("uma-user"); } catch (err) { }
+    try { localStorage.removeItem("uma-user"); } catch (err) { }
     location.href = "/HTML/login.html";
 });
 
@@ -793,15 +982,22 @@ if (USER && !ON_LOGIN) {
     const IDLE_MS = (30) * 60 * 1000;
     let lastTouch = Date.now();
     let leaving = false;
-    const touch = () => { lastTouch = Date.now(); };
+    const SHARED = "uma-last-touch";   // all open tabs share one activity clock, so an idle background tab can't log you out
+    const touch = () => {
+        const now = Date.now();
+        if (now - lastTouch > 1000) { try { localStorage.setItem(SHARED, String(now)); } catch (e) { } }
+        lastTouch = now;
+    };
     ["click", "keydown", "touchstart", "mousemove", "scroll"].forEach((ev) =>
         document.addEventListener(ev, touch, { passive: true }));
 
     setInterval(async () => {
-        if (leaving || Date.now() - lastTouch < IDLE_MS) return;
+        let seen = lastTouch;
+        try { seen = Math.max(seen, Number(localStorage.getItem(SHARED)) || 0); } catch (e) { }
+        if (leaving || Date.now() - seen < IDLE_MS) return;
         leaving = true;
         try { await api("/api/auth/logout", "POST"); } catch (e) { }
-        try { sessionStorage.removeItem("uma-user"); sessionStorage.setItem("uma-flash", "You were logged out because of inactivity."); } catch (e) { }
+        try { localStorage.removeItem("uma-user"); sessionStorage.setItem("uma-flash", "You were logged out because of inactivity."); } catch (e) { }
         location.replace("/HTML/login.html");
     }, 15000);
 }
