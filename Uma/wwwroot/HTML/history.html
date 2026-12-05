@@ -14,298 +14,298 @@
 
     <script src="/JS/script.js"></script>
     <script>
-        // ===== History page: stock-in and sales records (same layout as the Sales page) =====
-        const SHOW = 10;                              // rows shown before "Show all" is pressed
-        const RANGES = { week: "This week", month: "This month", last30: "Last 30 days", all: "All time" };
-        const TABS = { in: "Stock-in", out: "Sales" };
-        const DEFAULTS = { range: "last30", veg: "", farmer: "", buyer: "" };
+                // ===== History page: stock-in and sales records (same layout as the Sales page) =====
+                const SHOW = 10;                              // rows shown before "Show all" is pressed
+                const RANGES = { week: "This week", month: "This month", last30: "Last 30 days", all: "All time" };
+                const TABS = { in: "Stock-in", out: "Sales" };
+                const DEFAULTS = { range: "last30", veg: "", farmer: "", buyer: "" };
 
-        let HIST = { stock_in: [], sales: [] };       // loaded from the server (latest 2000 of each)
-        let tab = "in";
-        let filters = { ...DEFAULTS };
-        let search = "";
-        let expanded = false;
+                let HIST = { stock_in: [], sales: [] };       // loaded from the server (latest 2000 of each)
+                let tab = "in";
+                let filters = { ...DEFAULTS };
+                let search = "";
+                let expanded = false;
 
-        const shortDate = (s) => new Date(s + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
-        const peso = (n) => "₱" + n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
-        const money = (n) => peso(Math.round(n * 100) / 100);
+                const shortDate = (s) => new Date(s + "T00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+                const peso = (n) => "₱" + n.toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+                const money = (n) => peso(Math.round(n * 100) / 100);
 
-        // ---------- Loading the page ----------
-        async function loadHistory() {
-            HIST = await api("/api/history");
-            const uniq = (list) => [...new Set(list)].sort();
-            const vegetables = uniq([...HIST.stock_in, ...HIST.sales].map((r) => r.veg));
-            const farmers = uniq(HIST.stock_in.map((r) => r.farmer));
-            const buyers = uniq(HIST.sales.map((r) => r.buyer));
-            const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
+                // ---------- Loading the page ----------
+                async function loadHistory() {
+                    HIST = await api("/api/history");
+                    const uniq = (list) => [...new Set(list)].sort();
+                    const vegetables = uniq([...HIST.stock_in, ...HIST.sales].map((r) => r.veg));
+                    const farmers = uniq(HIST.stock_in.map((r) => r.farmer));
+                    const buyers = uniq(HIST.sales.map((r) => r.buyer));
+                    const option = (value, label) => `<option value="${esc(value)}">${esc(label)}</option>`;
 
-            const del = (kind, id, label) => `
-                <span class="row-btns">
-                    <button class="icon-btn danger" data-delete="${kind}" data-id="${id}" data-name="${esc(label)}"
-                        title="Delete this record" aria-label="Delete ${esc(label)}">${icon("trash")}</button>
-                </span>`;
+                    const del = (kind, id, label) => `
+                        <span class="row-btns">
+                            <button class="icon-btn danger" data-delete="${kind}" data-id="${id}" data-name="${esc(label)}"
+                                title="Delete this record" aria-label="Delete ${esc(label)}">${icon("trash")}</button>
+                        </span>`;
 
-            // data-i points back to the record; the hidden text lets search find "2026-11-07" or "Nov 7"
-            const dateCell = (d) => `${dayLabel(d)}<span hidden> ${d} ${shortDate(d)}</span>`;
+                    // data-i points back to the record; the hidden text lets search find "2026-11-07" or "Nov 7"
+                    const dateCell = (d) => `${dayLabel(d)}<span hidden> ${d} ${shortDate(d)}</span>`;
 
-            const inRow = (s, i) => `
-                <tr data-i="${i}">
-                    <td>${dateCell(s.date)}</td>
-                    <td><b>${esc(s.veg)}</b></td>
-                    <td>${esc(s.farmer)}</td>
-                    <td class="num">${n1(s.kg)} kg</td>
-                    <td>Grade ${esc(s.grade)}</td>
-                    <td class="num">${peso(s.price)}</td>
-                    <td class="num"><b>${money(s.kg * s.price)}</b></td>
-                    <td class="actions">${del("stock_in", s.id, `stock-in of ${n1(s.kg)} kg ${s.veg} (${s.date})`)}</td>
-                </tr>`;
+                    const inRow = (s, i) => `
+                        <tr data-i="${i}">
+                            <td>${dateCell(s.date)}</td>
+                            <td><b>${esc(s.veg)}</b></td>
+                            <td>${esc(s.farmer)}</td>
+                            <td class="num">${n1(s.kg)} kg</td>
+                            <td>Grade ${esc(s.grade)}</td>
+                            <td class="num">${peso(s.price)}</td>
+                            <td class="num"><b>${money(s.kg * s.price)}</b></td>
+                            <td class="actions">${del("stock_in", s.id, `stock-in of ${n1(s.kg)} kg ${s.veg} (${s.date})`)}</td>
+                        </tr>`;
 
-            const outRow = (s, i) => `
-                <tr data-i="${i}">
-                    <td>${dateCell(s.date)}</td>
-                    <td><b>${esc(s.veg)}</b></td>
-                    <td>${esc(s.buyer)}</td>
-                    <td class="mut">${esc(s.by)}</td>
-                    <td class="num">${n1(s.kg)} kg</td>
-                    <td class="num">${peso(s.price)}</td>
-                    <td class="num"><b>${money(s.kg * s.price)}</b></td>
-                    <td class="actions">${del("stock_out", s.id, `sale of ${n1(s.kg)} kg ${s.veg} (${s.date})`)}</td>
-                </tr>`;
+                    const outRow = (s, i) => `
+                        <tr data-i="${i}">
+                            <td>${dateCell(s.date)}</td>
+                            <td><b>${esc(s.veg)}</b></td>
+                            <td>${esc(s.buyer)}</td>
+                            <td class="mut">${esc(s.by)}</td>
+                            <td class="num">${n1(s.kg)} kg</td>
+                            <td class="num">${peso(s.price)}</td>
+                            <td class="num"><b>${money(s.kg * s.price)}</b></td>
+                            <td class="actions">${del("stock_out", s.id, `sale of ${n1(s.kg)} kg ${s.veg} (${s.date})`)}</td>
+                        </tr>`;
 
-            const card = (i, cls) => `
-                <div class="c ${cls} stat"><div class="lbl" data-lbl="${i}"></div><div class="val" data-val="${i}"></div><div class="sub" data-sub="${i}"></div></div>`;
+                    const card = (i, cls) => `
+                        <div class="c ${cls} stat"><div class="lbl" data-lbl="${i}"></div><div class="val" data-val="${i}"></div><div class="sub" data-sub="${i}"></div></div>`;
 
-            return `
-                <div class="hd"><h1>History</h1><span class="tag" data-updated data-prefix="LIVE ">LIVE</span>
-                    <div class="sp">
-                        <span class="srch">${icon("search")}<input class="in" placeholder="Search history..." aria-label="Search history"></span>
-                        <button class="btn" data-form="stock_in">${icon("plus-circle")} Stock In</button>
-                        <button class="btn o" data-form="stock_out">${icon("plus-circle")} Stock Out</button>
-                    </div>
-                </div>
+                    return `
+                        <div class="hd"><h1>History</h1><span class="tag" data-updated data-prefix="LIVE ">LIVE</span>
+                            <div class="sp">
+                                <span class="srch">${icon("search")}<input class="in" placeholder="Search history..." maxlength="60" aria-label="Search history"></span>
+                                <button class="btn" data-form="stock_in">${icon("plus-circle")} Stock In</button>
+                                <button class="btn o" data-form="stock_out">${icon("plus-circle")} Stock Out</button>
+                            </div>
+                        </div>
 
-                <div class="tabs" role="tablist">
-                    <button type="button" role="tab" data-tab="in">Stock-in <span class="cnt">${HIST.stock_in.length}</span></button>
-                    <button type="button" role="tab" data-tab="out">Sales <span class="cnt">${HIST.sales.length}</span></button>
-                </div>
+                        <div class="tabs" role="tablist">
+                            <button type="button" role="tab" data-tab="in">Stock-in <span class="cnt">${HIST.stock_in.length}</span></button>
+                            <button type="button" role="tab" data-tab="out">Sales <span class="cnt">${HIST.sales.length}</span></button>
+                        </div>
 
-                <div class="filters">
-                    <select class="in" id="f-range" aria-label="Time period">
-                        ${Object.entries(RANGES).map(([value, label]) => option(value, label)).join("")}
-                    </select>
-                    <select class="in" id="f-veg" aria-label="Vegetable">
-                        ${option("", "All vegetables")}${vegetables.map((v) => option(v, v)).join("")}
-                    </select>
-                    <select class="in" id="f-farmer" aria-label="Farmer">
-                        ${option("", "All farmers")}${farmers.map((f) => option(f, f)).join("")}
-                    </select>
-                    <select class="in" id="f-buyer" aria-label="Buyer">
-                        ${option("", "All buyers")}${buyers.map((b) => option(b, b)).join("")}
-                    </select>
-                    <button class="lnkb" data-reset hidden>Reset filters</button>
-                </div>
+                        <div class="filters">
+                            <select class="in" id="f-range" aria-label="Time period">
+                                ${Object.entries(RANGES).map(([value, label]) => option(value, label)).join("")}
+                            </select>
+                            <select class="in" id="f-veg" aria-label="Vegetable">
+                                ${option("", "All vegetables")}${vegetables.map((v) => option(v, v)).join("")}
+                            </select>
+                            <select class="in" id="f-farmer" aria-label="Farmer">
+                                ${option("", "All farmers")}${farmers.map((f) => option(f, f)).join("")}
+                            </select>
+                            <select class="in" id="f-buyer" aria-label="Buyer">
+                                ${option("", "All buyers")}${buyers.map((b) => option(b, b)).join("")}
+                            </select>
+                            <button class="lnkb" data-reset hidden>Reset filters</button>
+                        </div>
 
-                <div class="g4">${card(0, "grn")}${card(1, "")}${card(2, "")}${card(3, "tan")}</div>
+                        <div class="g4">${card(0, "grn")}${card(1, "")}${card(2, "")}${card(3, "tan")}</div>
 
-                <div class="c">
-                    <h3><span data-title></span> <span class="pill gy" data-pill></span></h3>
-                    <div class="mut" style="margin:-8px 0 12px" data-hint></div>
+                        <div class="c">
+                            <h3><span data-title></span> <span class="pill gy" data-pill></span></h3>
+                            <div class="mut" style="margin:-8px 0 12px" data-hint></div>
 
-                    <div class="wrap" data-pane="in">
-                        <table class="hist" data-managed>
-                            <thead>
-                                <tr>
-                                    <th>Date</th><th>Vegetable</th><th>Farmer</th>
-                                    <th class="num">Kg</th><th>Grade</th><th class="num">Price/kg</th><th class="num">Total cost</th><th></th>
-                                </tr>
-                            </thead>
-                            <tbody>${HIST.stock_in.map(inRow).join("")}</tbody>
-                        </table>
-                    </div>
+                            <div class="wrap" data-pane="in">
+                                <table class="hist" data-managed>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th><th>Vegetable</th><th>Farmer</th>
+                                            <th class="num">Kg</th><th>Grade</th><th class="num">Price/kg</th><th class="num">Total cost</th><th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${HIST.stock_in.map(inRow).join("")}</tbody>
+                                </table>
+                            </div>
 
-                    <div class="wrap" data-pane="out">
-                        <table class="hist" data-managed>
-                            <thead>
-                                <tr>
-                                    <th>Date</th><th>Vegetable</th><th>Buyer</th><th>Handled by</th>
-                                    <th class="num">Kg</th><th class="num">Price/kg</th><th class="num">Total</th><th></th>
-                                </tr>
-                            </thead>
-                            <tbody>${HIST.sales.map(outRow).join("")}</tbody>
-                        </table>
-                    </div>
+                            <div class="wrap" data-pane="out">
+                                <table class="hist" data-managed>
+                                    <thead>
+                                        <tr>
+                                            <th>Date</th><th>Vegetable</th><th>Buyer</th><th>Handled by</th>
+                                            <th class="num">Kg</th><th class="num">Price/kg</th><th class="num">Total</th><th></th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>${HIST.sales.map(outRow).join("")}</tbody>
+                                </table>
+                            </div>
 
-                    <div class="row mut" style="margin-top:12px">
-                        <span><button class="lnkb" data-toggle-rows hidden></button></span>
-                        <span data-note></span>
-                    </div>
-                </div>`;
-        }
+                            <div class="row mut" style="margin-top:12px">
+                                <span><button class="lnkb" data-toggle-rows hidden></button></span>
+                                <span data-note></span>
+                            </div>
+                        </div>`;
+                }
 
-        // ---------- The numbers (kept separate so they are easy to read) ----------
-        function topBy(list, key, valueOf) {
-            const sums = {};
-            list.forEach((r) => { sums[r[key]] = (sums[r[key]] || 0) + valueOf(r); });
-            const top = Object.entries(sums).sort((a, b) => b[1] - a[1])[0];
-            return top ? { name: top[0], kg: top[1] } : null;
-        }
+                // ---------- The numbers (kept separate so they are easy to read) ----------
+                function topBy(list, key, valueOf) {
+                    const sums = {};
+                    list.forEach((r) => { sums[r[key]] = (sums[r[key]] || 0) + valueOf(r); });
+                    const top = Object.entries(sums).sort((a, b) => b[1] - a[1])[0];
+                    return top ? { name: top[0], kg: top[1] } : null;
+                }
 
-        function summary(list, range) {
-            const total = list.reduce((t, r) => t + r.kg * r.price, 0);
-            const kg = list.reduce((t, r) => t + r.kg, 0);
-            const count = list.length;
-            const big = (n) => n1(n).toLocaleString() + " kg";
+                function summary(list, range) {
+                    const total = list.reduce((t, r) => t + r.kg * r.price, 0);
+                    const kg = list.reduce((t, r) => t + r.kg, 0);
+                    const count = list.length;
+                    const big = (n) => n1(n).toLocaleString() + " kg";
 
-            if (tab === "in") {
-                const top = topBy(list, "farmer", (r) => r.kg);
-                return [
-                    ["Total cost", money(total), RANGES[range]],
-                    ["Kg received", big(kg), kg ? "average " + money(total / kg) + " per kg" : "—"],
-                    ["Deliveries", String(count), count ? "average " + big(kg / count) + " each" : "—"],
-                    ["Top farmer", top ? top.name : "—", top ? big(top.kg) + " delivered" : "—"],
-                ];
-            }
-            const best = topBy(list, "veg", (r) => r.kg);
-            return [
-                ["Total sales", money(total), RANGES[range]],
-                ["Kg sold", big(kg), kg ? "average " + money(total / kg) + " per kg" : "—"],
-                ["Number of sales", String(count), count ? "average " + money(total / count) + " per sale" : "—"],
-                ["Best seller", best ? best.name : "—", best ? big(best.kg) + " sold" : "—"],
-            ];
-        }
+                    if (tab === "in") {
+                        const top = topBy(list, "farmer", (r) => r.kg);
+                        return [
+                            ["Total cost", money(total), RANGES[range]],
+                            ["Kg received", big(kg), kg ? "average " + money(total / kg) + " per kg" : "—"],
+                            ["Deliveries", String(count), count ? "average " + big(kg / count) + " each" : "—"],
+                            ["Top farmer", top ? top.name : "—", top ? big(top.kg) + " delivered" : "—"],
+                        ];
+                    }
+                    const best = topBy(list, "veg", (r) => r.kg);
+                    return [
+                        ["Total sales", money(total), RANGES[range]],
+                        ["Kg sold", big(kg), kg ? "average " + money(total / kg) + " per kg" : "—"],
+                        ["Number of sales", String(count), count ? "average " + money(total / count) + " per sale" : "—"],
+                        ["Best seller", best ? best.name : "—", best ? big(best.kg) + " sold" : "—"],
+                    ];
+                }
 
-        function inRange(date) {
-            const today = ymd(new Date());
-            const daysAgo = (n) => ymd(new Date(Date.now() - n * 864e5));
-            if (filters.range === "week") return date >= daysAgo(6);
-            if (filters.range === "month") return date.slice(0, 7) === today.slice(0, 7);
-            if (filters.range === "last30") return date >= daysAgo(29);
-            return true;
-        }
+                function inRange(date) {
+                    const today = ymd(new Date());
+                    const daysAgo = (n) => ymd(new Date(Date.now() - n * 864e5));
+                    if (filters.range === "week") return date >= daysAgo(6);
+                    if (filters.range === "month") return date.slice(0, 7) === today.slice(0, 7);
+                    if (filters.range === "last30") return date >= daysAgo(29);
+                    return true;
+                }
 
-        // ---------- Updating the screen from the tab, filters and search ----------
-        function refreshHistory() {
-            if (!document.querySelector("[data-pane]")) return;
-            const list = tab === "in" ? HIST.stock_in : HIST.sales;
-            const personKey = tab === "in" ? "farmer" : "buyer";
-            const noun = (n) => `${n} record${n === 1 ? "" : "s"}`;
+                // ---------- Updating the screen from the tab, filters and search ----------
+                function refreshHistory() {
+                    if (!document.querySelector("[data-pane]")) return;
+                    const list = tab === "in" ? HIST.stock_in : HIST.sales;
+                    const personKey = tab === "in" ? "farmer" : "buyer";
+                    const noun = (n) => `${n} record${n === 1 ? "" : "s"}`;
 
-            // tabs and the matching table
-            document.querySelectorAll("[data-tab]").forEach((b) => {
-                const on = b.dataset.tab === tab;
-                b.classList.toggle("on", on);
-                b.setAttribute("aria-selected", on);
-            });
-            document.querySelectorAll("[data-pane]").forEach((p) => { p.style.display = p.dataset.pane === tab ? "" : "none"; });
+                    // tabs and the matching table
+                    document.querySelectorAll("[data-tab]").forEach((b) => {
+                        const on = b.dataset.tab === tab;
+                        b.classList.toggle("on", on);
+                        b.setAttribute("aria-selected", on);
+                    });
+                    document.querySelectorAll("[data-pane]").forEach((p) => { p.style.display = p.dataset.pane === tab ? "" : "none"; });
 
-            // controls always show the filters that are really being used
-            const box = { range: "#f-range", veg: "#f-veg", farmer: "#f-farmer", buyer: "#f-buyer" };
-            Object.entries(box).forEach(([key, selector]) => {
-                const el = document.querySelector(selector);
-                if (![...el.options].some((o) => o.value === filters[key])) filters[key] = "";
-                if (key === "range" && !filters.range) filters.range = DEFAULTS.range;
-                el.value = filters[key];
-            });
-            document.querySelector("#f-farmer").hidden = tab !== "in";
-            document.querySelector("#f-buyer").hidden = tab !== "out";
+                    // controls always show the filters that are really being used
+                    const box = { range: "#f-range", veg: "#f-veg", farmer: "#f-farmer", buyer: "#f-buyer" };
+                    Object.entries(box).forEach(([key, selector]) => {
+                        const el = document.querySelector(selector);
+                        if (![...el.options].some((o) => o.value === filters[key])) filters[key] = "";
+                        if (key === "range" && !filters.range) filters.range = DEFAULTS.range;
+                        el.value = filters[key];
+                    });
+                    document.querySelector("#f-farmer").hidden = tab !== "in";
+                    document.querySelector("#f-buyer").hidden = tab !== "out";
 
-            const q = search.toLowerCase();
-            const table = document.querySelector(`[data-pane="${tab}"] table`);
-            document.querySelectorAll("tbody .no-match").forEach((r) => r.remove());
-            const rows = [...table.querySelectorAll("tbody tr[data-i]")];
-            const matching = rows.filter((row) => {
-                const r = list[row.dataset.i];
-                return inRange(r.date)
-                    && (!filters.veg || r.veg === filters.veg)
-                    && (!filters[personKey] || r[personKey] === filters[personKey])
-                    && (!q || row.textContent.toLowerCase().includes(q));
-            });
+                    const q = search.toLowerCase();
+                    const table = document.querySelector(`[data-pane="${tab}"] table`);
+                    document.querySelectorAll("tbody .no-match").forEach((r) => r.remove());
+                    const rows = [...table.querySelectorAll("tbody tr[data-i]")];
+                    const matching = rows.filter((row) => {
+                        const r = list[row.dataset.i];
+                        return inRange(r.date)
+                            && (!filters.veg || r.veg === filters.veg)
+                            && (!filters[personKey] || r[personKey] === filters[personKey])
+                            && (!q || row.textContent.toLowerCase().includes(q));
+                    });
 
-            const visible = expanded ? matching.length : Math.min(matching.length, SHOW);
-            const shown = new Set(matching.slice(0, visible));
-            rows.forEach((row) => { row.hidden = !shown.has(row); });
+                    const visible = expanded ? matching.length : Math.min(matching.length, SHOW);
+                    const shown = new Set(matching.slice(0, visible));
+                    rows.forEach((row) => { row.hidden = !shown.has(row); });
 
-            if (matching.length === 0) {
-                let text = "No records match these filters. Try a wider time period.";
-                if (list.length === 0) text = tab === "in" ? "No stock-in recorded yet. Use “Stock In” to record the first one." : "No sales recorded yet. Use “Stock Out” to record the first one.";
-                else if (search) text = `No records match “${search}”.`;
-                const row = document.createElement("tr");
-                row.className = "no-match";
-                const cell = document.createElement("td");
-                cell.colSpan = 8;
-                cell.textContent = text;
-                row.append(cell);
-                table.querySelector("tbody").append(row);
-            }
+                    if (matching.length === 0) {
+                        let text = "No records match these filters. Try a wider time period.";
+                        if (list.length === 0) text = tab === "in" ? "No stock-in recorded yet. Use “Stock In” to record the first one." : "No sales recorded yet. Use “Stock Out” to record the first one.";
+                        else if (search) text = `No records match “${search}”.`;
+                        const row = document.createElement("tr");
+                        row.className = "no-match";
+                        const cell = document.createElement("td");
+                        cell.colSpan = 8;
+                        cell.textContent = text;
+                        row.append(cell);
+                        table.querySelector("tbody").append(row);
+                    }
 
-            // summary cards
-            summary(matching.map((row) => list[row.dataset.i]), filters.range).forEach(([label, value, sub], i) => {
-                document.querySelector(`[data-lbl="${i}"]`).textContent = label;
-                document.querySelector(`[data-val="${i}"]`).textContent = value;
-                document.querySelector(`[data-sub="${i}"]`).textContent = sub;
-            });
+                    // summary cards
+                    summary(matching.map((row) => list[row.dataset.i]), filters.range).forEach(([label, value, sub], i) => {
+                        document.querySelector(`[data-lbl="${i}"]`).textContent = label;
+                        document.querySelector(`[data-val="${i}"]`).textContent = value;
+                        document.querySelector(`[data-sub="${i}"]`).textContent = sub;
+                    });
 
-            // list heading, note and "Show all" button
-            document.querySelector("[data-title]").textContent = TABS[tab] + " list";
-            document.querySelector("[data-pill]").textContent = RANGES[filters.range];
-            document.querySelector("[data-hint]").textContent = tab === "in"
-                ? "A batch that was already sold can’t be deleted. Delete the sale first."
-                : "Wrong entry? Delete it and add the correct one.";
-            const capped = list.length >= 2000 ? " · latest 2000 loaded" : "";
-            document.querySelector("[data-note]").textContent = matching.length ? `Showing ${visible} of ${noun(matching.length)}${capped}` : "";
-            const button = document.querySelector("[data-toggle-rows]");
-            button.hidden = matching.length <= SHOW;
-            button.textContent = expanded ? "Show less" : `Show all ${noun(matching.length)}`;
+                    // list heading, note and "Show all" button
+                    document.querySelector("[data-title]").textContent = TABS[tab] + " list";
+                    document.querySelector("[data-pill]").textContent = RANGES[filters.range];
+                    document.querySelector("[data-hint]").textContent = tab === "in"
+                        ? "A batch that was already sold can’t be deleted. Delete the sale first."
+                        : "Wrong entry? Delete it and add the correct one.";
+                    const capped = list.length >= 2000 ? " · latest 2000 loaded" : "";
+                    document.querySelector("[data-note]").textContent = matching.length ? `Showing ${visible} of ${noun(matching.length)}${capped}` : "";
+                    const button = document.querySelector("[data-toggle-rows]");
+                    button.hidden = matching.length <= SHOW;
+                    button.textContent = expanded ? "Show less" : `Show all ${noun(matching.length)}`;
 
-            const filtered = filters.veg || filters[personKey];
-            document.querySelector("[data-reset]").hidden = filters.range === DEFAULTS.range && !filtered && !search;
-        }
+                    const filtered = filters.veg || filters[personKey];
+                    document.querySelector("[data-reset]").hidden = filters.range === DEFAULTS.range && !filtered && !search;
+                }
 
-        // Called by script.js every time the page has been (re)drawn
-        function afterRender() {
-            const box = document.querySelector(".hd input.in");
-            if (box) box.value = search;
-            refreshHistory();
-        }
+                // Called by script.js every time the page has been (re)drawn
+                function afterRender() {
+                    const box = document.querySelector(".hd input.in");
+                    if (box) box.value = search;
+                    refreshHistory();
+                }
 
-        document.addEventListener("change", (e) => {
-            if (!e.target.matches("#f-range, #f-veg, #f-farmer, #f-buyer")) return;
-            filters = {
-                range: document.querySelector("#f-range").value,
-                veg: document.querySelector("#f-veg").value,
-                farmer: document.querySelector("#f-farmer").value,
-                buyer: document.querySelector("#f-buyer").value,
-            };
-            expanded = false;
-            refreshHistory();
-        });
+                document.addEventListener("change", (e) => {
+                    if (!e.target.matches("#f-range, #f-veg, #f-farmer, #f-buyer")) return;
+                    filters = {
+                        range: document.querySelector("#f-range").value,
+                        veg: document.querySelector("#f-veg").value,
+                        farmer: document.querySelector("#f-farmer").value,
+                        buyer: document.querySelector("#f-buyer").value,
+                    };
+                    expanded = false;
+                    refreshHistory();
+                });
 
-        document.addEventListener("input", (e) => {
-            if (!e.target.matches(".hd input.in")) return;
-            search = e.target.value.trim();
-            expanded = false;
-            refreshHistory();
-        });
+                document.addEventListener("input", (e) => {
+                    if (!e.target.matches(".hd input.in")) return;
+                    search = e.target.value.trim();
+                    expanded = false;
+                    refreshHistory();
+                });
 
-        document.addEventListener("click", (e) => {
-            const tabButton = e.target.closest("[data-tab]");
-            if (tabButton) {
-                tab = tabButton.dataset.tab;
-                expanded = false;
-                refreshHistory();
-            } else if (e.target.closest("[data-toggle-rows]")) {
-                expanded = !expanded;
-                refreshHistory();
-            } else if (e.target.closest("[data-reset]")) {
-                filters = { ...DEFAULTS };
-                search = "";
-                document.querySelector(".hd input.in").value = "";
-                expanded = false;
-                refreshHistory();
-            }
-        });
+                document.addEventListener("click", (e) => {
+                    const tabButton = e.target.closest("[data-tab]");
+                    if (tabButton) {
+                        tab = tabButton.dataset.tab;
+                        expanded = false;
+                        refreshHistory();
+                    } else if (e.target.closest("[data-toggle-rows]")) {
+                        expanded = !expanded;
+                        refreshHistory();
+                    } else if (e.target.closest("[data-reset]")) {
+                        filters = { ...DEFAULTS };
+                        search = "";
+                        document.querySelector(".hd input.in").value = "";
+                        expanded = false;
+                        refreshHistory();
+                    }
+                });
 
-        render(loadHistory);
+                render(loadHistory);
     </script>
 </body>
 </html>

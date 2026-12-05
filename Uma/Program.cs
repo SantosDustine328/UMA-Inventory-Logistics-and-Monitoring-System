@@ -671,6 +671,38 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
         return null;
     }
 
+    // Plain text such as a vegetable name, category or buyer type: letters, spaces and . ' ( ) / & -
+    string? Label(string key, string label, int max)
+    {
+        var v = S(key);
+        if (v.Length < 2) return $"{label} must be at least 2 characters.";
+        if (v.Length > max) return $"{label} must be at most {max} characters.";
+        if (!Regex.IsMatch(v, @"^\p{L}[\p{L}\p{M}.'()/& \-]*$")) return $"{label} can only contain letters, spaces and . ' ( ) / & -";
+        return null;
+    }
+
+    // If a category (or buyer type) already exists with different capital letters, reuse that spelling,
+    // so the filters never show both "Leafy" and "leafy". A new one starts with a capital letter.
+    async Task<string> SameSpelling(IQueryable<string> existing, string value)
+    {
+        var match = (await existing.Distinct().ToListAsync()).FirstOrDefault(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase));
+        return match ?? char.ToUpper(value[0]) + value[1..];
+    }
+
+    // Buyer contact: a mobile number, a landline number or an email address
+    string? BuyerContact(string key, out string formatted)
+    {
+        var raw = S(key);
+        formatted = raw;
+        if (raw.Length == 0) return "Contact info is required.";
+        if (raw.Length > 100) return "Contact info must be at most 100 characters.";
+        if (Regex.IsMatch(raw, @"^[^@\s]+@[^@\s]+\.[^@\s]+$")) { formatted = raw.ToLowerInvariant(); return null; }
+        if (Phone(key, "Contact info", out var mobile) == null) { formatted = mobile; return null; }
+        var digits = new string(raw.Where(char.IsDigit).ToArray());
+        if (Regex.IsMatch(raw, @"^[0-9+()\- ]+$") && digits.Length >= 7 && digits.Length <= 11) return null;
+        return "Contact info must be a mobile number (like 0912-345-6789), a landline number, or an email address.";
+    }
+
     string? Phone(string key, string label, out string formatted)
     {
         formatted = "";
@@ -786,8 +818,8 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
                 }
             case "vegetable":
                 {
-                    if (Check(Required("name", "Name", 100),
-                              Required("category", "Category", 50),
+                    if (Check(Label("name", "Name", 100),
+                              Label("category", "Category", 50),
                               Whole("shelf_life_days", out var shelf) && shelf >= 1 && shelf <= 365 ? null : "Shelf life must be a whole number from 1 to 365 days.") is { } fail) return fail;
 
                     var name = S("name");
@@ -797,7 +829,7 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
                     if (veg == null) return Results.NotFound(new { error = "That vegetable no longer exists." });
 
                     veg.Name = name;
-                    veg.Category = S("category");
+                    veg.Category = await SameSpelling(db.Vegetables.Select(v => v.Category), S("category"));
                     veg.ShelfLifeDays = shelf;
                     if (id == null) db.Vegetables.Add(veg);
                     break;
@@ -806,8 +838,8 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
             case "buyer":
                 {
                     if (Check(PersonName("name", "Name"),
-                              Required("buyer_type", "Buyer type", 50),
-                              Required("contact_info", "Contact info", 100)) is { } fail) return fail;
+                              Label("buyer_type", "Buyer type", 50),
+                              BuyerContact("contact_info", out var contact)) is { } fail) return fail;
 
                     var name = S("name");
                     if (await db.Buyers.AnyAsync(b => b.Name == name && b.BuyerId != id)) return Bad("A buyer with that name already exists.");
@@ -816,8 +848,8 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
                     if (buyer == null) return Results.NotFound(new { error = "That buyer no longer exists." });
 
                     buyer.Name = name;
-                    buyer.BuyerType = S("buyer_type");
-                    buyer.ContactInfo = S("contact_info");
+                    buyer.BuyerType = await SameSpelling(db.Buyers.Select(b => b.BuyerType), S("buyer_type"));
+                    buyer.ContactInfo = contact;
                     if (id == null) db.Buyers.Add(buyer);
                     break;
                 }

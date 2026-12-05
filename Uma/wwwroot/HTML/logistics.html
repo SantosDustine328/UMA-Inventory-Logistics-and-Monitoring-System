@@ -17,130 +17,125 @@
 
     <script src="/JS/script.js"></script>
     <script>
-                // ===== Logistics page =====
-                async function loadLogistics() {
-                    const l = await api("/api/logistics");
-                    RECORDS.delivery = l.today;
-                    const rowClass = { Delayed: "late", Scheduled: "sched" };
-                    const pillClass = { "On time": "ok", Delayed: "rd", Scheduled: "gy" };
-                    const vehicles = [...new Set(l.today.map((x) => x.vehicle_used))].join(", ") || "—";
-                    const next = l.today.find((x) => !x.actual_time);
-                    const driverNames = [...new Set(l.today.map((x) => x.driver))].join(", ") || "—";
-                    const activeInfo = next
-                        ? `Active Driver: ${next.driver} • Vehicle: ${next.vehicle_used}`
-                        : l.today.length
-                            ? `Drivers today: ${driverNames} • Vehicles: ${vehicles}`
-                            : "No driver assigned today";
-                    const actionCell = (x) => {
-                        if (x.actual_time)
-                            return `<span class="done">${icon("check-circle")} COMPLETED</span>`;
-                        const cls = x === next ? "btn" : "btn o";
-                        const edit = IS_ADMIN ? `<button class="icon-btn" data-edit="delivery" data-id="${x.delivery_id}" title="Edit pick-up" aria-label="Edit pick-up">${icon("edit")}</button> ` : "";
-                        return `${edit}<button class="${cls}" data-arrived="${x.delivery_id}">Mark arrived</button>`;
-                    };
+                        // ===== Logistics page =====
+                        async function loadLogistics() {
+                            const l = await api("/api/logistics");
+                            RECORDS.delivery = l.today;
+                            const rowClass = { Delayed: "late", Scheduled: "sched" };
+                            const pillClass = { "On time": "ok", Delayed: "rd", Scheduled: "gy" };
+                            const vehicles = [...new Set(l.today.map((x) => x.vehicle_used))].join(", ") || "—";
+                            const next = l.today.find((x) => !x.actual_time);
 
-                    // What is being picked up and how long the trip takes, with a warning if it is too long
-                    const tripInfo = (x) => {
-                        if (!x.veg) return "";
-                        const trip = x.travel_days === 0 ? "same-day trip" : `${x.travel_days} day${x.travel_days === 1 ? "" : "s"} trip`;
-                        const warn = x.risk === "Will spoil" ? pill("Will spoil on the way", "rd") : x.risk === "Risky" ? pill("Risky trip", "a") : "";
-                        return `<small>${esc(x.veg)} · ${trip} ${warn}</small>`;
-                    };
+                            const actionCell = (x) => {
+                                if (x.actual_time)
+                                    return `<span class="done">${icon("check-circle")} COMPLETED</span>`;
+                                const edit = IS_ADMIN ? `<button class="icon-btn" data-edit="delivery" data-id="${x.delivery_id}" title="Edit pick-up" aria-label="Edit pick-up">${icon("edit")}</button> ` : "";
+                                const cls = x.status === "Delayed" ? "act-btn" : "act-link";
+                                return `${edit}<button class="${cls}" data-arrived="${x.delivery_id}">Mark arrived</button>`;
+                            };
 
-                    const deliverInfo = (x) => !x.delivery_destination ? "" :
-                        `<small>Deliver to: ${esc(x.delivery_destination)}${x.estimated_duration_minutes ? " · " + durationText(x.estimated_duration_minutes) + (x.estimated_distance_km ? " (" + x.estimated_distance_km + " km)" : "") : ""}</small>`;
+                            // What is being picked up and how long the trip takes, with a warning if it is too long
+                            const tripInfo = (x) => {
+                                if (!x.veg) return "";
+                                const trip = x.travel_days === 0 ? "same-day trip" : `${x.travel_days} day${x.travel_days === 1 ? "" : "s"} trip`;
+                                const warn = x.risk === "Will spoil" ? pill("Will spoil on the way", "rd") : x.risk === "Risky" ? pill("Risky trip", "a") : "";
+                                return `<small>${esc(x.veg)} · ${trip} ${warn}</small>`;
+                            };
 
-                    const runRow = (x) => `
-                        <tr class="${rowClass[x.status] || ""}">
-                            <td><span class="clk">${icon("clock")}<b>${clock(x.scheduled_time)}</b></span></td>
-                            <td><b>Pick-up:</b> ${esc(x.farmer)} <span class="mut">(${esc(x.loc)})</span>${tripInfo(x)}${deliverInfo(x)}</td>
-                            <td class="mut">${esc(x.vehicle_used)} (${esc(x.driver.split(" ")[0])})</td>
-                            <td>${pill("● " + x.status, pillClass[x.status])}</td>
-                            <td style="text-align:right">${actionCell(x)}</td>
-                        </tr>`;
+                            const deliverInfo = (x) => !x.delivery_destination ? "" :
+                                `<small>Deliver to: ${esc(x.delivery_destination)}${x.estimated_duration_minutes ? " · " + durationText(x.estimated_duration_minutes) + (x.estimated_distance_km ? " (" + x.estimated_distance_km + " km)" : "") : ""}</small>`;
 
-                    const routeRow = (r) => {
-                        const p = Math.round((100 * r.ok) / r.n);
-                        const cls = p >= 90 ? "" : p >= 80 ? "a" : "r";
-                        const color = cls === "r" ? "var(--r)" : cls === "a" ? "var(--amb)" : "var(--g2)";
-                        return `
-                            <div class="row"><b>${esc(r.loc)}</b><b style="color:${color}">${p}%</b></div>
-                            ${bar(p, cls)}
-                            <div class="mut" style="margin:-6px 0 16px">${r.ok} of ${r.n} trips on time</div>`;
-                    };
+                            const runRow = (x) => `
+                                <tr class="${rowClass[x.status] || ""}">
+                                    <td><span class="clk">${icon("clock")}<b>${clock(x.scheduled_time)}</b></span></td>
+                                    <td><b>Pick-up:</b> ${esc(x.farmer)} <span class="mut">(${esc(x.loc)})</span>${tripInfo(x)}${deliverInfo(x)}</td>
+                                    <td class="mut">${esc(x.vehicle_used)} (${esc(x.driver.split(" ")[0])})</td>
+                                    <td>${pill("● " + x.status, pillClass[x.status])}</td>
+                                    <td style="text-align:right">${actionCell(x)}</td>
+                                </tr>`;
 
-                    const incidentRow = (x) => `
-                        <div class="mini" style="margin-top:12px">
-                            <span style="color:var(--r)">${icon("alert")}</span>
-                            <div>
-                            <b style="font-size:12px">Late pick-up: ${esc(x.farmer)}</b>
-                            <div class="mut">${esc(x.loc)} • ${x.mins != null ? "+" + x.mins + " min" : "not yet picked up"}</div>
-                            </div>
-                        </div>`;
+                            const routeRow = (r) => {
+                                const p = Math.round((100 * r.ok) / r.n);
+                                const cls = p >= 90 ? "" : p >= 80 ? "a" : "r";
+                                const color = cls === "r" ? "var(--r)" : cls === "a" ? "var(--amb)" : "var(--g2)";
+                                return `
+                                    <div class="row"><b>${esc(r.loc)}</b><b style="color:${color}">${p}%</b></div>
+                                    ${bar(p, cls)}
+                                    <div class="mut" style="margin:-6px 0 16px">${r.ok} of ${r.n} trips on time</div>`;
+                            };
 
-                    return `
-                        <div class="hd">
-                            <h1>Logistics</h1><span class="tag">${l.today.length} RUNS TODAY ${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase()}</span>
-                            <div class="sp">
-                            <button class="chip" data-refresh title="Refresh now">${icon("refresh")} <span data-updated>Updated</span></button>
-                            ${IS_ADMIN ? `<button class="btn" data-form="delivery">${icon("plus-circle")} New Pick-up</button>` : ""}
-                            </div>
-                        </div>
+                            const incidentRow = (x) => `
+                                <div class="mini" style="margin-top:12px">
+                                    <span style="color:var(--r)">${icon("alert")}</span>
+                                    <div>
+                                    <b style="font-size:12px">Late pick-up: ${esc(x.farmer)}</b>
+                                    <div class="mut">${esc(x.loc)} • ${x.mins != null ? "+" + x.mins + " min" : "not yet picked up"}</div>
+                                    </div>
+                                </div>`;
 
-                        <div class="g2">
-                            <div class="c" style="min-height:560px;display:flex;flex-direction:column">
-                            <h3>
-                                <span class="ttl">
-                                <span class="ico">${icon("truck")}</span>
-                                <span class="ttl-text">Today’s Dispatch Schedule<small>Farm pick-ups for Northern &amp; Central Luzon</small></span>
-                                </span>
-                                ${pill("● " + l.today.length + " Operational Runs Scheduled", "ok")}
-                            </h3>
-                            <div class="wrap" style="flex:1">
-                                <table class="dt fixed">
-                                <thead>
-                                    <tr>
-                                    <th>Time</th>
-                                    <th>Farmer</th>
-                                    <th>Vehicle / Driver</th>
-                                    <th>Status</th>
-                                    <th style="text-align:right">Action</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    ${l.today.map(runRow).join("") || '<tr class="empty-row"><td colspan="5">No runs scheduled today. Use “New Pick-up” to schedule one.</td></tr>'}
-                                </tbody>
-                                </table>
-                            </div>
-                            <div class="row mut" style="border-top:1px solid var(--line);padding-top:12px;margin-top:10px;flex-wrap:wrap">
-                                <span>Active Driver: ${esc(l.today[0]?.driver || "—")} • Vehicles: ${esc(vehicles)}</span>
-                                <span class="ttl" style="color:var(--g2)">${icon("clock")} ${next ? "Next run: " + clock(next.scheduled_time) + " · " + esc(next.farmer) : (l.today.length ? "All runs completed" : "No runs today")}</span>
-                            </div>
-                            </div>
-
-                            <div>
-                            <div class="c" style="margin-bottom:16px;min-height:300px;display:flex;flex-direction:column">
-                                <h3>
-                                <span>On-time record<span class="mut" style="display:block;font-weight:400">Rolling 30-day pick-up compliance by area</span></span>
-                                <span class="ico" style="margin:0">${icon("gauge")}</span>
-                                </h3>
-                                <div style="flex:1;margin-top:8px">${l.routes.map(routeRow).join("") || emptyNote("No completed pick-ups in the last 30 days yet, so there is no on-time record.")}</div>
-                                <div class="row mut" style="border-top:1px solid var(--line);padding-top:12px">
-                                <span>Overall Fleet Health</span><b style="color:var(--ink)">${l.routes.length ? l.health + "% On Time" : "No data yet"}</b>
+                            return `
+                                <div class="hd">
+                                    <h1>Logistics</h1><span class="tag">${l.today.length} RUNS TODAY ${new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }).toUpperCase()}</span>
+                                    <div class="sp">
+                                    <button class="chip" data-refresh title="Refresh now">${icon("refresh")} <span data-updated>Updated</span></button>
+                                    ${IS_ADMIN ? `<button class="btn" data-form="delivery">${icon("plus-circle")} New Pick-up</button>` : ""}
+                                    </div>
                                 </div>
-                            </div>
 
-                            <div class="c" style="background:var(--warnbg)">
-                                <h3 style="color:var(--warnink)">Delayed this week ${pill("URGENT LOG", "rd")}</h3>
-                                <div class="big" style="color:var(--r);margin:0;font-size:40px">
-                                ${l.delayed.length} Trips <span class="mut" style="font-size:11px;font-weight:500;letter-spacing:0">across ${l.runsWeek} scheduled runs</span>
-                                </div>
-                                ${l.delayed.slice(0, 2).map(incidentRow).join("") || emptyNote("No delayed trips this week.")}
-                            </div>
-                            </div>
-                        </div>`;
-                }
-                render(loadLogistics);
+                                <div class="g2">
+                                    <div class="c" style="min-height:560px;display:flex;flex-direction:column">
+                                    <h3>
+                                        <span class="ttl">
+                                        <span class="ico">${icon("truck")}</span>
+                                        <span class="ttl-text">Today’s Dispatch Schedule<small>Farm pick-ups for Northern &amp; Central Luzon</small></span>
+                                        </span>
+                                        ${pill("● " + l.today.length + " Operational Runs Scheduled", "ok")}
+                                    </h3>
+                                    <div class="wrap" style="flex:1">
+                                        <table class="dt fixed">
+                                        <thead>
+                                            <tr>
+                                            <th>Time</th>
+                                            <th>Farmer</th>
+                                            <th>Vehicle / Driver</th>
+                                            <th>Status</th>
+                                            <th style="text-align:right">Action</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            ${l.today.map(runRow).join("") || '<tr class="empty-row"><td colspan="5">No runs scheduled today. Use “New Pick-up” to schedule one.</td></tr>'}
+                                        </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="row mut" style="border-top:1px solid var(--line);padding-top:12px;margin-top:10px;flex-wrap:wrap">
+                                        <span>Active Driver: ${esc(l.today[0]?.driver || "—")} • Vehicles: ${esc(vehicles)}</span>
+                                        <span class="ttl" style="color:var(--g2)">${icon("clock")} ${next ? "Next run: " + clock(next.scheduled_time) + " · " + esc(next.farmer) : (l.today.length ? "All runs completed" : "No runs today")}</span>
+                                    </div>
+                                    </div>
+
+                                    <div>
+                                    <div class="c" style="margin-bottom:16px;min-height:300px;display:flex;flex-direction:column">
+                                        <h3>
+                                        <span>On-time record<span class="mut" style="display:block;font-weight:400">Rolling 30-day pick-up compliance by area</span></span>
+                                        <span class="ico" style="margin:0">${icon("gauge")}</span>
+                                        </h3>
+                                        <div style="flex:1;margin-top:8px">${l.routes.map(routeRow).join("") || emptyNote("No completed pick-ups in the last 30 days yet, so there is no on-time record.")}</div>
+                                        <div class="row mut" style="border-top:1px solid var(--line);padding-top:12px">
+                                        <span>Overall Fleet Health</span><b style="color:var(--ink)">${l.routes.length ? l.health + "% On Time" : "No data yet"}</b>
+                                        </div>
+                                    </div>
+
+                                    <div class="c" style="background:var(--warnbg)">
+                                        <h3 style="color:var(--warnink)">Delayed this week ${pill("URGENT LOG", "rd")}</h3>
+                                        <div class="big" style="color:var(--r);margin:0;font-size:40px">
+                                        ${l.delayed.length} Trips <span class="mut" style="font-size:11px;font-weight:500;letter-spacing:0">across ${l.runsWeek} scheduled runs</span>
+                                        </div>
+                                        ${l.delayed.slice(0, 2).map(incidentRow).join("") || emptyNote("No delayed trips this week.")}
+                                    </div>
+                                    </div>
+                                </div>`;
+                        }
+                        render(loadLogistics);
     </script>
 </body>
 </html>

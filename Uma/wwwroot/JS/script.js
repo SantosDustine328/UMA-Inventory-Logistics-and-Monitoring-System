@@ -281,6 +281,10 @@ const KG = 'min="0.1" max="10000" step="any"';
 const PRICE = 'min="0.1" max="1000" step="any"';
 const PIN = 'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" title="4 digits"';
 const PHONE = 'inputmode="tel" data-phone placeholder="0912-345-6789" pattern="09[0-9]{2}-[0-9]{3}-[0-9]{4}" title="Mobile number like 0912-345-6789"';
+// Text rules checked in the browser (see "data-label" / "data-person" / "data-contact" below); the server checks them again
+const LABEL = (max) => `minlength="2" maxlength="${max}" data-label`;          // vegetable name, category, buyer type
+const PERSON = (max) => `minlength="2" maxlength="${max}" data-person`;        // buyer name
+const CONTACT = 'maxlength="100" data-contact placeholder="0912-345-6789, landline or email"';
 const TEXT = (max) => `minlength="2" maxlength="${max}"`;
 
 // 09123456789 -> 0912-345-6789 (also accepts +63 / 63 numbers)
@@ -345,17 +349,17 @@ const FORMS = {
     vegetable: {
         title: "Add Vegetable", done: "Vegetable added", editTitle: "Edit Vegetable", updated: "Vegetable updated", key: "vegetable_id",
         f: [
-            ["name", "Name", "text", TEXT(100)],
-            ["category", "Category", "text", 'maxlength="50" placeholder="Leafy, Fruiting, Root…"'],
+            ["name", "Name", "text", LABEL(100)],
+            ["category", "Category", "text", 'minlength="2" maxlength="50" data-label placeholder="Leafy, Fruiting, Root…"'],
             ["shelf_life_days", "Shelf life (days)", "number", 'min="1" max="365" step="1"'],
         ],
     },
     buyer: {
         title: "Add Buyer", done: "Buyer added", editTitle: "Edit Buyer", updated: "Buyer updated", key: "buyer_id",
         f: [
-            ["name", "Name", "text", TEXT(100)],
-            ["buyer_type", "Buyer type", "text", 'maxlength="50" placeholder="Public market, Sari-sari store…"'],
-            ["contact_info", "Contact info", "text", 'maxlength="100"'],
+            ["name", "Name", "text", PERSON(100)],
+            ["buyer_type", "Buyer type", "text", 'minlength="2" maxlength="50" data-label placeholder="Public market, Sari-sari store…"'],
+            ["contact_info", "Contact info", "text", CONTACT],
         ],
     },
     delivery: {
@@ -496,7 +500,8 @@ async function openForm(name, record = null) {
                 : `<option value="">${kind === "drivers" ? "No available drivers found." : "None available"}</option>`;
             input = `<select class="in" name="${key}" required>${options}</select>`;
         } else {
-            const extra = kind === "date" ? `value="${ymd(new Date())}" max="${ymd(new Date())}"` : "";
+            const monthAgo = new Date(); monthAgo.setDate(monthAgo.getDate() - 30);   // the server accepts dates from the last 30 days only
+            const extra = kind === "date" ? `value="${ymd(new Date())}" min="${ymd(monthAgo)}" max="${ymd(new Date())}"` : "";
             input = `<input class="in" name="${key}" type="${kind}" ${attrs} ${extra} required>`;
         }
         return `<label>${label}${input}</label>`;
@@ -703,6 +708,27 @@ async function openForm(name, record = null) {
     }
 
     modal.querySelector("input,select").focus();
+    // Checks run while typing, so the message appears before Save is pressed
+    const TEXT_RULES = {
+        label: [/^\p{L}[\p{L}\p{M}.'()\/& -]*$/u, "Use letters, spaces and . ' ( ) / & - only."],
+        person: [/^\p{L}[\p{L}\p{M}.' -]*$/u, "Use letters, spaces and . ' - only."],
+    };
+    modal.querySelectorAll("[data-label],[data-person]").forEach((input) => {
+        const [pattern, message] = input.hasAttribute("data-label") ? TEXT_RULES.label : TEXT_RULES.person;
+        const check = () => { const v = input.value.trim(); input.setCustomValidity(v && !pattern.test(v) ? message : ""); };
+        input.addEventListener("input", check);
+        check();
+    });
+    modal.querySelectorAll("[data-contact]").forEach((input) => {
+        const check = () => {
+            const v = input.value.trim(), digits = v.replace(/\D/g, "");
+            const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)
+                || (/^[0-9+()\- ]+$/.test(v) && ((digits.length >= 7 && digits.length <= 11) || (digits.length === 12 && digits.startsWith("63"))));
+            input.setCustomValidity(!v || ok ? "" : "Enter a mobile number (0912-345-6789), a landline number, or an email address.");
+        };
+        input.addEventListener("input", check);
+        check();
+    });
     modal.querySelectorAll("[data-phone]").forEach((input) => {
         input.addEventListener("input", () => { input.value = formatPhone(input.value); });
     });
@@ -897,6 +923,21 @@ function errorCard(err) {
         </div>`;
 }
 
+// On phones the tables turn into stacked cards (see "Mobile layout" at the end of style.css).
+// Each cell needs its column title as a label, which is copied here from the table header.
+function labelTables() {
+    document.querySelectorAll("main table").forEach((table) => {
+        const heads = [...table.querySelectorAll("thead th")].map((th) => th.textContent.trim());
+        if (!heads.length) return;
+        table.classList.add("stack");
+        table.querySelectorAll("tbody tr").forEach((row) => {
+            [...row.children].forEach((cell, i) => {
+                if (cell.colSpan === 1 && heads[i]) cell.dataset.label = heads[i];
+            });
+        });
+    });
+}
+
 async function render(pageFn, quiet = false) {
     if (pageFn) currentPage = pageFn;
     const main = $("main");
@@ -906,6 +947,7 @@ async function render(pageFn, quiet = false) {
         const { alerts } = await api("/api/count");
         main.innerHTML = html;
         if (typeof afterRender === "function") afterRender();
+        labelTables();
         document.querySelectorAll(".bd").forEach((b) => { b.textContent = alerts; b.hidden = !alerts; });
         try { localStorage.setItem("uma-alerts", alerts); } catch (e) { }
         refreshFailed = false;
