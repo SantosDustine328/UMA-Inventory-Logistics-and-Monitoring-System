@@ -88,6 +88,16 @@ using (var scope = app.Services.CreateScope())
         Console.WriteLine($"Temporary PIN for {s.Name}: {Auth.TempPin}  (change it after the first login)");
     }
     seedDb.SaveChanges();
+
+    // Old vegetables are matched to the current vegetable list (names, categories, shelf lives). A problem here must never stop the site from starting.
+    try
+    {
+        foreach (var note in Logic.TidyVegetables(seedDb)) Console.WriteLine("Vegetables: " + note);
+    }
+    catch (Exception ex)
+    {
+        Console.WriteLine("Vegetables: could not tidy the old records (" + ex.Message + ")");
+    }
 }
 
 app.UseAuthentication();
@@ -227,6 +237,9 @@ app.MapGet("/api/meta", async (UmaDb db, IConfiguration cfg) => new
 
     drivers = await Logic.Drivers(db).AsNoTracking().OrderBy(s => s.Name).Select(s => new { id = s.StaffId, name = s.Name }).ToListAsync(),
     destinations = Logic.Destinations.Select(d => new { region = d.Region, places = d.Places }),
+    categories = Logic.VegetableCategories.Select(c => new { name = c.Name, min = c.Min, max = c.Max, examples = c.Examples }),
+    buyer_types = Logic.BuyerTypes,
+    known_vegetables = Logic.KnownVegetables.Select(v => new { name = v.Name, category = v.Category, days = v.Days }),
     logistics = new
     {
         speeds = Logic.Vehicles.ToDictionary(v => v, v => Logic.SpeedFor(cfg, v)),
@@ -671,38 +684,6 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
         return null;
     }
 
-    // Plain text such as a vegetable name, category or buyer type: letters, spaces and . ' ( ) / & -
-    string? Label(string key, string label, int max)
-    {
-        var v = S(key);
-        if (v.Length < 2) return $"{label} must be at least 2 characters.";
-        if (v.Length > max) return $"{label} must be at most {max} characters.";
-        if (!Regex.IsMatch(v, @"^\p{L}[\p{L}\p{M}.'()/& \-]*$")) return $"{label} can only contain letters, spaces and . ' ( ) / & -";
-        return null;
-    }
-
-    // If a category (or buyer type) already exists with different capital letters, reuse that spelling,
-    // so the filters never show both "Leafy" and "leafy". A new one starts with a capital letter.
-    async Task<string> SameSpelling(IQueryable<string> existing, string value)
-    {
-        var match = (await existing.Distinct().ToListAsync()).FirstOrDefault(x => string.Equals(x, value, StringComparison.OrdinalIgnoreCase));
-        return match ?? char.ToUpper(value[0]) + value[1..];
-    }
-
-    // Buyer contact: a mobile number, a landline number or an email address
-    string? BuyerContact(string key, out string formatted)
-    {
-        var raw = S(key);
-        formatted = raw;
-        if (raw.Length == 0) return "Contact info is required.";
-        if (raw.Length > 100) return "Contact info must be at most 100 characters.";
-        if (Regex.IsMatch(raw, @"^[^@\s]+@[^@\s]+\.[^@\s]+$")) { formatted = raw.ToLowerInvariant(); return null; }
-        if (Phone(key, "Contact info", out var mobile) == null) { formatted = mobile; return null; }
-        var digits = new string(raw.Where(char.IsDigit).ToArray());
-        if (Regex.IsMatch(raw, @"^[0-9+()\- ]+$") && digits.Length >= 7 && digits.Length <= 11) return null;
-        return "Contact info must be a mobile number (like 0912-345-6789), a landline number, or an email address.";
-    }
-
     string? Phone(string key, string label, out string formatted)
     {
         formatted = "";
@@ -818,18 +799,23 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
                 }
             case "vegetable":
                 {
-                    if (Check(Label("name", "Name", 100),
-                              Label("category", "Category", 50),
-                              Whole("shelf_life_days", out var shelf) && shelf >= 1 && shelf <= 365 ? null : "Shelf life must be a whole number from 1 to 365 days.") is { } fail) return fail;
+                    // The vegetable must come from the list. Its category is set by the list, and the shelf life must be realistic for that category
+                    var known = Logic.KnownVegetables.FirstOrDefault(v => string.Equals(v.Name, S("name"), StringComparison.OrdinalIgnoreCase));
+                    var nameError = known.Name == null ? "Please choose a vegetable from the list." : null;
+                    var cat = Logic.VegetableCategories.FirstOrDefault(c => c.Name == known.Category);
+                    var shelfError = !Whole("shelf_life_days", out var shelf) ? "Shelf life must be a whole number of days."
+                        : cat.Name != null && (shelf < cat.Min || shelf > cat.Max) ? $"{cat.Name} vegetables usually keep {cat.Min} to {cat.Max} days, so shelf life must be in that range."
+                        : null;
+                    if (Check(nameError, shelfError) is { } fail) return fail;
 
-                    var name = S("name");
+                    var name = known.Name;
                     if (await db.Vegetables.AnyAsync(v => v.Name == name && v.VegetableId != id)) return Bad("A vegetable with that name already exists.");
 
                     var veg = id == null ? new Vegetable() : await db.Vegetables.FirstOrDefaultAsync(v => v.VegetableId == id.Value);
                     if (veg == null) return Results.NotFound(new { error = "That vegetable no longer exists." });
 
                     veg.Name = name;
-                    veg.Category = await SameSpelling(db.Vegetables.Select(v => v.Category), S("category"));
+                    veg.Category = cat.Name;
                     veg.ShelfLifeDays = shelf;
                     if (id == null) db.Vegetables.Add(veg);
                     break;
@@ -837,9 +823,10 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
 
             case "buyer":
                 {
+                    var buyerType = Logic.BuyerTypes.FirstOrDefault(t => string.Equals(t, S("buyer_type"), StringComparison.OrdinalIgnoreCase));
                     if (Check(PersonName("name", "Name"),
-                              Label("buyer_type", "Buyer type", 50),
-                              BuyerContact("contact_info", out var contact)) is { } fail) return fail;
+                              buyerType == null ? "Please choose a buyer type from the list." : null,
+                              Phone("contact_info", "Contact number", out var contact)) is { } fail) return fail;
 
                     var name = S("name");
                     if (await db.Buyers.AnyAsync(b => b.Name == name && b.BuyerId != id)) return Bad("A buyer with that name already exists.");
@@ -848,7 +835,7 @@ async Task<IResult> Save(string table, int? id, Dictionary<string, JsonElement> 
                     if (buyer == null) return Results.NotFound(new { error = "That buyer no longer exists." });
 
                     buyer.Name = name;
-                    buyer.BuyerType = await SameSpelling(db.Buyers.Select(b => b.BuyerType), S("buyer_type"));
+                    buyer.BuyerType = buyerType!;
                     buyer.ContactInfo = contact;
                     if (id == null) db.Buyers.Add(buyer);
                     break;

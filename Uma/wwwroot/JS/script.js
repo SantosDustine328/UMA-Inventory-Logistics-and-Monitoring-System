@@ -281,10 +281,8 @@ const KG = 'min="0.1" max="10000" step="any"';
 const PRICE = 'min="0.1" max="1000" step="any"';
 const PIN = 'inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" title="4 digits"';
 const PHONE = 'inputmode="tel" data-phone placeholder="0912-345-6789" pattern="09[0-9]{2}-[0-9]{3}-[0-9]{4}" title="Mobile number like 0912-345-6789"';
-// Text rules checked in the browser (see "data-label" / "data-person" / "data-contact" below); the server checks them again
-const LABEL = (max) => `minlength="2" maxlength="${max}" data-label`;          // vegetable name, category, buyer type
+// Text rules checked in the browser (see "data-person" below); the server checks them again
 const PERSON = (max) => `minlength="2" maxlength="${max}" data-person`;        // buyer name
-const CONTACT = 'maxlength="100" data-contact placeholder="0912-345-6789, landline or email"';
 const TEXT = (max) => `minlength="2" maxlength="${max}"`;
 
 // 09123456789 -> 0912-345-6789 (also accepts +63 / 63 numbers)
@@ -349,17 +347,17 @@ const FORMS = {
     vegetable: {
         title: "Add Vegetable", done: "Vegetable added", editTitle: "Edit Vegetable", updated: "Vegetable updated", key: "vegetable_id",
         f: [
-            ["name", "Name", "text", LABEL(100)],
-            ["category", "Category", "text", 'minlength="2" maxlength="50" data-label placeholder="Leafy, Fruiting, Root…"'],
-            ["shelf_life_days", "Shelf life (days)", "number", 'min="1" max="365" step="1"'],
+            ["name", "Vegetable", "veg_name"],
+            ["category", "Category", "text", 'readonly tabindex="-1" placeholder="Filled in when you choose the vegetable"'],
+            ["shelf_life_days", "Shelf life (days)", "number", 'min="1" max="90" step="1" placeholder="e.g. 5"'],
         ],
     },
     buyer: {
         title: "Add Buyer", done: "Buyer added", editTitle: "Edit Buyer", updated: "Buyer updated", key: "buyer_id",
         f: [
             ["name", "Name", "text", PERSON(100)],
-            ["buyer_type", "Buyer type", "text", 'minlength="2" maxlength="50" data-label placeholder="Public market, Sari-sari store…"'],
-            ["contact_info", "Contact info", "text", CONTACT],
+            ["buyer_type", "Buyer type", "buyer_type"],
+            ["contact_info", "Contact number", "text", PHONE],
         ],
     },
     delivery: {
@@ -450,6 +448,18 @@ async function roadRouteKm(pickupText, destinationProvince) {
     return km;
 }
 
+// Used only if the server did not send its own lists (the real ones live in Data/Logic.cs)
+const FALLBACK_CATEGORIES = [
+    { name: "Leafy", min: 1, max: 7, examples: "pechay, kangkong, lettuce, mustasa" },
+    { name: "Cabbage family", min: 3, max: 30, examples: "cabbage, cauliflower, broccoli" },
+    { name: "Fruiting", min: 2, max: 14, examples: "tomato, eggplant, ampalaya, sili, okra" },
+    { name: "Legume", min: 2, max: 10, examples: "sitaw, green beans, peas" },
+    { name: "Gourd & squash", min: 3, max: 60, examples: "upo, sayote, patola, kalabasa" },
+    { name: "Root & tuber", min: 3, max: 60, examples: "carrots, radish, potato, camote" },
+    { name: "Bulb & allium", min: 3, max: 90, examples: "onion, garlic, spring onion" },
+    { name: "Herb & spice", min: 2, max: 30, examples: "basil, lemongrass, ginger" },
+];
+const FALLBACK_BUYER_TYPES = ["Public market", "Sari-sari store", "Restaurant / Carinderia", "Grocery / Supermarket", "Wholesaler / Trader", "Hotel / Catering", "School / Hospital / Institution", "Individual / Household"];
 // Used only if the server did not send its own list (the real list lives in Data/Logic.cs)
 const FALLBACK_DESTINATIONS = [
     { region: "Ilocos Region", places: ["Ilocos Norte", "Ilocos Sur", "La Union", "Pangasinan"] },
@@ -489,6 +499,15 @@ async function openForm(name, record = null) {
             input = '<input class="in" data-pickup readonly tabindex="-1" placeholder="Choose a farmer first">';
         } else if (kind === "duration") {
             input = '<div data-duration style="min-height:20px;font-size:14px;font-weight:600"></div><small class="mut">Estimate only. Actual time depends on road conditions, traffic, weather, and loading and unloading.</small>';
+        } else if (kind === "veg_name") {
+            // Only vegetables from the server's list can be added, grouped by category
+            const groups = {};
+            (META.known_vegetables || []).forEach((v) => { (groups[v.category] = groups[v.category] || []).push(v.name); });
+            input = `<select class="in" name="${key}" required><option value="">Choose a vegetable…</option>` +
+                Object.keys(groups).map((c) => `<optgroup label="${esc(c)}">${groups[c].map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("")}</optgroup>`).join("") + "</select>";
+        } else if (kind === "buyer_type") {
+            input = `<select class="in" name="${key}" required><option value="">Choose a buyer type…</option>` +
+                (META.buyer_types || FALLBACK_BUYER_TYPES).map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("") + "</select>";
         } else if (kind === "destinations") {
             // Northern & Central Luzon only, grouped by region
             input = `<select class="in" name="${key}" required><option value="">Choose a destination…</option>` +
@@ -607,6 +626,40 @@ async function openForm(name, record = null) {
         form.elements.farmer_id.addEventListener("change", autoDistance);
         form.elements.delivery_destination.addEventListener("change", autoDistance);
     }
+    // Vegetable: the shelf life has to be realistic for the chosen category
+    const nameBox = form.elements.name, categoryBox = form.elements.category, shelfBox = form.elements.shelf_life_days;
+    if (nameBox && nameBox.tagName === "SELECT" && categoryBox && shelfBox) {
+        const vegetable = () => (META.known_vegetables || []).find((v) => v.name === nameBox.value);
+        const syncCategory = () => { const v = vegetable(); categoryBox.value = v ? v.category : ""; };
+        const shelfNote = document.createElement("small");
+        shelfNote.className = "mut";
+        shelfBox.after(shelfNote);
+        const checkShelf = () => {
+            const rule = (META.categories || FALLBACK_CATEGORIES).find((c) => c.name === categoryBox.value);
+            if (!rule) {
+                shelfBox.setCustomValidity("");
+                shelfNote.textContent = "Choose a category first. The usual shelf life depends on it.";
+                return;
+            }
+            shelfBox.min = rule.min;
+            shelfBox.max = rule.max;
+            const days = Number(shelfBox.value);
+            const bad = shelfBox.value !== "" && (!Number.isInteger(days) || days < rule.min || days > rule.max);
+            shelfBox.setCustomValidity(bad ? `${rule.name} vegetables usually keep ${rule.min} to ${rule.max} days. Enter a number in that range.` : "");
+            shelfNote.textContent = `${rule.name} (${rule.examples}) usually keeps ${rule.min} to ${rule.max} days.`;
+        };
+        nameBox.addEventListener("change", () => {
+            const v = vegetable();
+            syncCategory();
+            if (v) shelfBox.value = v.days;   // the usual shelf life, which can still be changed within the category's range
+            checkShelf();
+        });
+        shelfBox.addEventListener("input", checkShelf);
+        modal.checkShelf = () => { syncCategory(); checkShelf(); };
+        if (!(META.known_vegetables || []).length) modal.querySelector(".err").textContent = "The vegetable list could not be loaded. Please refresh the page.";
+        checkShelf();
+    }
+
     // Tricycle Sidecar: only for pick-ups inside the same province as the farm
     const vehicleSel = form.elements.vehicle_used;
     if (vehicleSel && form.elements.delivery_destination && form.elements.farmer_id) {
@@ -694,6 +747,19 @@ async function openForm(name, record = null) {
     }
 
     loadingRecord = false;
+    // An old record may hold a vegetable or buyer type that is not on the list (it used to be free text): ask for a valid one
+    if (record) {
+        for (const [key, what] of [["name", "vegetable"], ["buyer_type", "buyer type"]]) {
+            const box = form.elements[key];
+            if (box && box.tagName === "SELECT" && box.selectedIndex < 0) {
+                const same = [...box.options].find((o) => o.value && o.value.toLowerCase() === String(record[key] || "").toLowerCase());   // same word, different capital letters
+                if (same) { box.value = same.value; continue; }
+                box.value = "";
+                modal.querySelector(".err").textContent = `The saved ${what} (${record[key] || "none"}) is not on the list. Please choose one.`;
+            }
+        }
+    }
+    if (modal.checkShelf) modal.checkShelf();
     if (modal.checkTricycle) modal.checkTricycle();
 
     // new stock-in / stock-out: preselect the logged-in user
@@ -710,22 +776,11 @@ async function openForm(name, record = null) {
     modal.querySelector("input,select").focus();
     // Checks run while typing, so the message appears before Save is pressed
     const TEXT_RULES = {
-        label: [/^\p{L}[\p{L}\p{M}.'()\/& -]*$/u, "Use letters, spaces and . ' ( ) / & - only."],
         person: [/^\p{L}[\p{L}\p{M}.' -]*$/u, "Use letters, spaces and . ' - only."],
     };
-    modal.querySelectorAll("[data-label],[data-person]").forEach((input) => {
-        const [pattern, message] = input.hasAttribute("data-label") ? TEXT_RULES.label : TEXT_RULES.person;
+    modal.querySelectorAll("[data-person]").forEach((input) => {
+        const [pattern, message] = TEXT_RULES.person;
         const check = () => { const v = input.value.trim(); input.setCustomValidity(v && !pattern.test(v) ? message : ""); };
-        input.addEventListener("input", check);
-        check();
-    });
-    modal.querySelectorAll("[data-contact]").forEach((input) => {
-        const check = () => {
-            const v = input.value.trim(), digits = v.replace(/\D/g, "");
-            const ok = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v)
-                || (/^[0-9+()\- ]+$/.test(v) && ((digits.length >= 7 && digits.length <= 11) || (digits.length === 12 && digits.startsWith("63"))));
-            input.setCustomValidity(!v || ok ? "" : "Enter a mobile number (0912-345-6789), a landline number, or an email address.");
-        };
         input.addEventListener("input", check);
         check();
     });
@@ -740,6 +795,13 @@ async function openForm(name, record = null) {
         const saveBtn = form.querySelector("button:not([type=button])");
         const body = Object.fromEntries([...new FormData(form)].map(([k, v]) => [k, String(v).trim()]));
         for (const k in body) if (k.endsWith("_time")) body[k] = body[k].replace("T", " ") + ":00";
+
+        // Ask before anything is saved
+        if (form.dataset.confirming) return;
+        form.dataset.confirming = "1";
+        const sure = await confirmDialog(record ? `<b>${esc(cfg.editTitle)}</b><br>Save the changes you made?` : `<b>${esc(cfg.title)}</b><br>Is everything correct? This will be saved.`, record ? "Save changes" : "Yes, save", false);
+        delete form.dataset.confirming;
+        if (!sure) return;
 
         saveBtn.disabled = true;
         try {
@@ -756,7 +818,7 @@ async function openForm(name, record = null) {
 }
 
 // Small "Are you sure?" pop-up. Resolves true (confirmed) or false (cancelled / Escape).
-function confirmDialog(message, confirmLabel = "Delete") {
+function confirmDialog(message, confirmLabel = "Delete", danger = true) {
     return new Promise((resolve) => {
         const modal = document.createElement("div");
         modal.className = "modal";
@@ -766,7 +828,7 @@ function confirmDialog(message, confirmLabel = "Delete") {
                 <p class="confirm-text">${message}</p>
                 <div class="acts">
                     <button type="button" class="btn o" data-no>Cancel</button>
-                    <button type="button" class="btn danger-btn" data-yes>${confirmLabel}</button>
+                    <button type="button" class="btn${danger ? " danger-btn" : ""}" data-yes>${confirmLabel}</button>
                 </div>
             </div>`;
         document.body.append(modal);
@@ -866,6 +928,7 @@ async function showDeleted(kind) {
 
 async function restoreRecord(button) {
     const { restore: kind, id, name } = button.dataset;
+    if (!(await confirmDialog(`Restore <b>${esc(name)}</b>?`, "Restore", false))) return;
     button.disabled = true;
     try {
         await api(`/api/${kind}/${id}/restore`, "PATCH");
@@ -985,6 +1048,8 @@ document.addEventListener("click", async (e) => {
     if (t.dataset.restore) return restoreRecord(t);
     if (t.dataset.purge) return purgeRecord(t);
     if (t.matches("[data-refresh],[data-retry]")) return render();
+    if (t.dataset.arrived && !(await confirmDialog("Mark this pick-up as <b>arrived</b>?", "Mark arrived", false))) return;
+    if (t.dataset.resolve && !(await confirmDialog("Mark this alert as <b>handled</b>?", "Mark handled", false))) return;
     t.disabled = true;
     try {
         if (t.dataset.arrived) {
@@ -1001,7 +1066,8 @@ document.addEventListener("click", async (e) => {
         toast(err.message, "err");
     }
 });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") document.querySelector(".modal")?.remove(); });
+// Escape closes only the top-most pop-up (a confirmation sitting over a form must not close the form too)
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") [...document.querySelectorAll(".modal")].pop()?.remove(); });
 
 
 // ---------- Log out ----------

@@ -156,6 +156,240 @@ public static class Logic
     public static bool IsValidDestination(string value) =>
         Destinations.Any(d => d.Places.Contains(value, StringComparer.Ordinal));
 
+    // Vegetable categories with the shelf life (in days) that is realistic without a cold room. The server and the form both use this.
+    public static readonly (string Name, int Min, int Max, string Examples)[] VegetableCategories =
+    {
+        ("Leafy", 1, 7, "pechay, kangkong, lettuce, mustasa"),
+        ("Cabbage family", 3, 30, "cabbage, cauliflower, broccoli"),
+        ("Fruiting", 2, 14, "tomato, eggplant, ampalaya, sili, okra"),
+        ("Legume", 2, 10, "sitaw, green beans, peas"),
+        ("Gourd & squash", 3, 60, "upo, sayote, patola, kalabasa"),
+        ("Root & tuber", 3, 60, "carrots, radish, potato, camote"),
+        ("Bulb & allium", 3, 90, "onion, garlic, spring onion"),
+        ("Herb & spice", 2, 30, "basil, lemongrass, ginger"),
+    };
+
+    // Vegetables that can be added to the catalog (so the list never gets random names). Each has its category and a usual shelf life in days.
+    // To allow another vegetable, add a line here: ("Name", "Category", usual days). The days must fit the category's range above.
+    public static readonly (string Name, string Category, int Days)[] KnownVegetables =
+    {
+        ("Pechay", "Leafy", 4),
+        ("Kangkong", "Leafy", 3),
+        ("Lettuce", "Leafy", 5),
+        ("Mustasa", "Leafy", 4),
+        ("Cabbage", "Cabbage family", 14),
+        ("Cauliflower", "Cabbage family", 14),
+        ("Broccoli", "Cabbage family", 5),
+        ("Tomato", "Fruiting", 7),
+        ("Eggplant", "Fruiting", 7),
+        ("Ampalaya", "Fruiting", 7),
+        ("Siling labuyo", "Fruiting", 7),
+        ("Siling haba", "Fruiting", 7),
+        ("Bell pepper", "Fruiting", 10),
+        ("Okra", "Fruiting", 5),
+        ("Cucumber", "Fruiting", 7),
+        ("Sweet corn", "Fruiting", 3),
+        ("Sitaw", "Legume", 5),
+        ("Baguio beans", "Legume", 7),
+        ("Sigarilyas", "Legume", 4),
+        ("Green peas", "Legume", 7),
+        ("Upo", "Gourd & squash", 7),
+        ("Kalabasa", "Gourd & squash", 30),
+        ("Sayote", "Gourd & squash", 14),
+        ("Patola", "Gourd & squash", 5),
+        ("Kundol", "Gourd & squash", 30),
+        ("Carrots", "Root & tuber", 21),
+        ("Labanos", "Root & tuber", 10),
+        ("Potato", "Root & tuber", 30),
+        ("Camote", "Root & tuber", 14),
+        ("Kamoteng kahoy", "Root & tuber", 7),
+        ("Gabi", "Root & tuber", 14),
+        ("Ube", "Root & tuber", 30),
+        ("Red onion", "Bulb & allium", 45),
+        ("White onion", "Bulb & allium", 45),
+        ("Garlic", "Bulb & allium", 60),
+        ("Spring onion", "Bulb & allium", 7),
+        ("Ginger", "Herb & spice", 21),
+    };
+
+    // Other names people used for the same vegetable (the key is lower case). Old records with these names are tidied up automatically.
+    static readonly Dictionary<string, string> VegetableAliases = new()
+    {
+        ["squash"] = "Kalabasa",
+        ["pumpkin"] = "Kalabasa",
+        ["winter melon"] = "Kundol",
+        ["wax gourd"] = "Kundol",
+        ["carrot"] = "Carrots",
+        ["karot"] = "Carrots",
+        ["bitter gourd"] = "Ampalaya",
+        ["bitter melon"] = "Ampalaya",
+        ["amargoso"] = "Ampalaya",
+        ["string beans"] = "Sitaw",
+        ["string bean"] = "Sitaw",
+        ["long beans"] = "Sitaw",
+        ["long bean"] = "Sitaw",
+        ["yardlong beans"] = "Sitaw",
+        ["yard long beans"] = "Sitaw",
+        ["green beans"] = "Baguio beans",
+        ["green bean"] = "Baguio beans",
+        ["bean"] = "Baguio beans",
+        ["beans"] = "Baguio beans",
+        ["baguio bean"] = "Baguio beans",
+        ["chayote"] = "Sayote",
+        ["bottle gourd"] = "Upo",
+        ["calabash"] = "Upo",
+        ["radish"] = "Labanos",
+        ["white radish"] = "Labanos",
+        ["daikon"] = "Labanos",
+        ["sweet potato"] = "Camote",
+        ["kamote"] = "Camote",
+        ["cassava"] = "Kamoteng kahoy",
+        ["cassava root"] = "Kamoteng kahoy",
+        ["taro"] = "Gabi",
+        ["water spinach"] = "Kangkong",
+        ["swamp cabbage"] = "Kangkong",
+        ["mustard"] = "Mustasa",
+        ["mustard greens"] = "Mustasa",
+        ["mustard green"] = "Mustasa",
+        ["napa cabbage"] = "Chinese cabbage",
+        ["napa"] = "Chinese cabbage",
+        ["wombok"] = "Chinese cabbage",
+        ["petsay"] = "Chinese cabbage",
+        ["bok choy"] = "Pechay",
+        ["pak choi"] = "Pechay",
+        ["petchay"] = "Pechay",
+        ["pepper"] = "Bell pepper",
+        ["sweet pepper"] = "Bell pepper",
+        ["capsicum"] = "Bell pepper",
+        ["green pepper"] = "Bell pepper",
+        ["red pepper"] = "Bell pepper",
+        ["chili"] = "Siling labuyo",
+        ["chilli"] = "Siling labuyo",
+        ["hot pepper"] = "Siling labuyo",
+        ["chili pepper"] = "Siling labuyo",
+        ["sili"] = "Siling labuyo",
+        ["green chili"] = "Siling haba",
+        ["finger chili"] = "Siling haba",
+        ["corn"] = "Sweet corn",
+        ["mais"] = "Sweet corn",
+        ["maize"] = "Sweet corn",
+        ["pea"] = "Green peas",
+        ["peas"] = "Green peas",
+        ["garden peas"] = "Green peas",
+        ["onion"] = "Red onion",
+        ["sibuyas"] = "Red onion",
+        ["bombay"] = "Red onion",
+        ["bawang"] = "Garlic",
+        ["scallion"] = "Spring onion",
+        ["scallions"] = "Spring onion",
+        ["green onion"] = "Spring onion",
+        ["green onions"] = "Spring onion",
+        ["sibuyas dahon"] = "Spring onion",
+        ["leek"] = "Leeks",
+        ["shallot"] = "Shallots",
+        ["lemon grass"] = "Lemongrass",
+        ["tanglad"] = "Lemongrass",
+        ["coriander"] = "Cilantro",
+        ["wansoy"] = "Cilantro",
+        ["luya"] = "Ginger",
+        ["luyang dilaw"] = "Turmeric",
+        ["tumeric"] = "Turmeric",
+        ["balanoy"] = "Basil",
+        ["sweet basil"] = "Basil",
+        ["kamatis"] = "Tomato",
+        ["talong"] = "Eggplant",
+        ["aubergine"] = "Eggplant",
+        ["brinjal"] = "Eggplant",
+        ["repolyo"] = "Cabbage",
+        ["patatas"] = "Potato",
+        ["irish potato"] = "Potato",
+        ["kamote tops"] = "Camote tops",
+        ["camote leaves"] = "Camote tops",
+        ["sweet potato tops"] = "Camote tops",
+        ["talbos ng kamote"] = "Camote tops",
+        ["malunggay"] = "Malunggay leaves",
+        ["moringa"] = "Malunggay leaves",
+        ["romaine"] = "Lettuce",
+        ["iceberg"] = "Lettuce",
+        ["iceberg lettuce"] = "Lettuce",
+        ["romaine lettuce"] = "Lettuce",
+        ["pipino"] = "Cucumber",
+        ["ladies finger"] = "Okra",
+        ["lady's finger"] = "Okra",
+        ["beet"] = "Beetroot",
+    };
+
+    // Finds the vegetable on the list that a name stands for: the same name, a plural ("Tomatoes"), a name with a note ("Pechay (Baguio)") or a known alias ("Squash").
+    // Name is null when there is no match.
+    public static (string Name, string Category, int Days) MatchKnownVegetable(string? text)
+    {
+        var key = string.Join(" ", (text ?? "").ToLowerInvariant().Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        var noBrackets = string.Join(" ", key.Replace("(", " ").Replace(")", " ").Split(' ', StringSplitOptions.RemoveEmptyEntries));   // "Pechay (Baguio)" -> "pechay baguio"
+        var withoutNote = key.Contains('(') ? key[..key.IndexOf('(')].Trim() : key;                                                     // "Pechay (Baguio)" -> "pechay"
+        foreach (var word in new[] { key, noBrackets, withoutNote })
+        {
+            if (word.Length == 0) continue;
+            foreach (var form in new[] { word, word.EndsWith("es") ? word[..^2] : word, word.EndsWith('s') ? word[..^1] : word })
+            {
+                var byName = KnownVegetables.FirstOrDefault(v => string.Equals(v.Name, form, StringComparison.OrdinalIgnoreCase));
+                if (byName.Name != null) return byName;
+                if (VegetableAliases.TryGetValue(form, out var official)) return KnownVegetables.First(v => v.Name == official);
+            }
+        }
+        return default;
+    }
+
+    // Gives the vegetables that are already in the database the name, category and shelf life of the current vegetable list, automatically.
+    // - "Squash" becomes "Kalabasa", "Carrot" becomes "Carrots", and so on; stock records follow because they point to the vegetable, not to its name.
+    // - Two old rows for the same vegetable are merged into one (their stock, sales and pick-ups are moved over).
+    // - A shelf life outside the realistic range for the category is moved to the nearest end of the range.
+    // - Names that are not on the list are left alone and only reported. Safe to run on every start: when nothing is left to tidy, nothing changes.
+    public static List<string> TidyVegetables(UmaDb db)
+    {
+        var notes = new List<string>();
+        var all = db.Vegetables.OrderBy(v => v.VegetableId).ToList();
+        var matched = all.Select(v => (Row: v, Known: MatchKnownVegetable(v.Name))).ToList();
+
+        foreach (var v in matched.Where(x => x.Known.Name == null))
+            notes.Add($"Not on the vegetable list, left as it is: {v.Row.Name}");
+
+        // 1) merge rows that stand for the same vegetable
+        foreach (var group in matched.Where(m => m.Known.Name != null).GroupBy(m => m.Known.Name).Where(g => g.Count() > 1).ToList())
+        {
+            var keeper = (group.FirstOrDefault(m => m.Row.Name == group.Key).Row ?? group.First().Row);
+            foreach (var extra in group.Where(m => m.Row.VegetableId != keeper.VegetableId).Select(m => m.Row))
+            {
+                foreach (var row in db.StockIns.Where(r => r.VegetableId == extra.VegetableId).ToList()) row.VegetableId = keeper.VegetableId;
+                foreach (var row in db.StockOuts.Where(r => r.VegetableId == extra.VegetableId).ToList()) row.VegetableId = keeper.VegetableId;
+                foreach (var row in db.Deliveries.Where(r => r.VegetableId == extra.VegetableId).ToList()) row.VegetableId = keeper.VegetableId;
+                db.SaveChanges();
+                db.Vegetables.Remove(extra);
+                db.SaveChanges();
+                notes.Add($"Merged \"{extra.Name}\" into \"{keeper.Name}\"");
+                matched.RemoveAll(m => m.Row.VegetableId == extra.VegetableId);
+            }
+        }
+
+        // 2) rename, set the category and keep the shelf life realistic
+        foreach (var m in matched.Where(x => x.Known.Name != null))
+        {
+            var v = m.Row;
+            var rule = VegetableCategories.First(c => c.Name == m.Known.Category);
+            if (v.Name != m.Known.Name) { notes.Add($"Renamed \"{v.Name}\" to \"{m.Known.Name}\""); v.Name = m.Known.Name; }
+            if (v.Category != rule.Name) { notes.Add($"{v.Name}: category {v.Category} -> {rule.Name}"); v.Category = rule.Name; }
+            var days = Math.Clamp(v.ShelfLifeDays, rule.Min, rule.Max);
+            if (days != v.ShelfLifeDays) { notes.Add($"{v.Name}: shelf life {v.ShelfLifeDays} -> {days} days"); v.ShelfLifeDays = days; }
+        }
+        db.SaveChanges();
+        return notes;
+    }
+
+    public static readonly string[] BuyerTypes =
+    {
+        "Public market", "Sari-sari store", "Restaurant / Carinderia", "Grocery / Supermarket",
+        "Wholesaler / Trader", "Hotel / Catering", "School / Hospital / Institution", "Individual / Household",
+    };
+
     // Farm locations are written like "Bustos, Bulacan": the province is the part after the last comma.
     // The Tricycle Sidecar may only be used when the destination is in the same province as the farm.
     public static bool SameProvince(string? farmLocation, string destination) =>
